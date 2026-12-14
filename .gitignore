@@ -1,0 +1,17 @@
+# Upload only what the app and its tests need; raw data, report and notes stay local.
+/*
+!/.gitignore
+!/app.py
+!/requirements.txt
+!/.streamlit/
+!/dashboard/
+!/src/
+!/tests/
+!/data/
+/data/*
+!/data/processed/
+!/data/geo/
+!/notes/
+/notes/*
+!/notes/data_profile.md
+__pycache__/

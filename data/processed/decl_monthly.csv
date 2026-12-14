@@ -1,0 +1,162 @@
+month,declarationType,disasterGroup,isCovid,nDeclarations
+1,DR,Biological,True,59
+1,DR,Fire,False,1
+1,DR,Flood,False,57
+1,DR,Geologic,False,4
+1,DR,Hurricane/Tropical,False,8
+1,DR,Other,False,2
+1,DR,Severe Storm,False,94
+1,DR,Winter,False,52
+1,EM,Biological,True,108
+1,EM,Fire,False,1
+1,EM,Flood,False,1
+1,EM,Other,False,9
+1,EM,Severe Storm,False,8
+1,EM,Winter,False,35
+1,FM,Fire,False,44
+2,DR,Fire,False,2
+2,DR,Flood,False,61
+2,DR,Geologic,False,3
+2,DR,Hurricane/Tropical,False,6
+2,DR,Other,False,1
+2,DR,Severe Storm,False,89
+2,DR,Winter,False,35
+2,EM,Fire,False,2
+2,EM,Flood,False,2
+2,EM,Hurricane/Tropical,False,1
+2,EM,Other,False,3
+2,EM,Severe Storm,False,6
+2,EM,Winter,False,31
+2,FM,Fire,False,43
+3,DR,Fire,False,2
+3,DR,Flood,False,108
+3,DR,Geologic,False,8
+3,DR,Hurricane/Tropical,False,1
+3,DR,Other,False,3
+3,DR,Severe Storm,False,111
+3,DR,Winter,False,16
+3,EM,Fire,False,1
+3,EM,Flood,False,8
+3,EM,Geologic,False,1
+3,EM,Other,False,7
+3,EM,Severe Storm,False,3
+3,EM,Winter,False,30
+3,FM,Fire,False,136
+4,DR,Fire,False,7
+4,DR,Flood,False,101
+4,DR,Geologic,False,4
+4,DR,Hurricane/Tropical,False,6
+4,DR,Other,False,3
+4,DR,Severe Storm,False,178
+4,DR,Winter,False,10
+4,EM,Fire,False,1
+4,EM,Flood,False,8
+4,EM,Hurricane/Tropical,False,2
+4,EM,Other,False,6
+4,EM,Severe Storm,False,12
+4,FM,Fire,False,131
+5,DR,Fire,False,2
+5,DR,Flood,False,103
+5,DR,Geologic,False,8
+5,DR,Hurricane/Tropical,False,7
+5,DR,Other,False,6
+5,DR,Severe Storm,False,181
+5,DR,Winter,False,1
+5,EM,Fire,False,1
+5,EM,Flood,False,4
+5,EM,Hurricane/Tropical,False,2
+5,EM,Other,False,7
+5,EM,Severe Storm,False,4
+5,FM,Fire,False,109
+6,DR,Fire,False,12
+6,DR,Flood,False,109
+6,DR,Geologic,False,3
+6,DR,Hurricane/Tropical,False,5
+6,DR,Other,False,2
+6,DR,Severe Storm,False,168
+6,DR,Winter,False,2
+6,EM,Fire,False,3
+6,EM,Flood,False,4
+6,EM,Hurricane/Tropical,False,1
+6,EM,Other,False,8
+6,EM,Severe Storm,False,4
+6,FM,Fire,False,245
+7,DR,Fire,False,14
+7,DR,Flood,False,90
+7,DR,Geologic,False,1
+7,DR,Hurricane/Tropical,False,17
+7,DR,Severe Storm,False,118
+7,EM,Fire,False,2
+7,EM,Flood,False,4
+7,EM,Geologic,False,1
+7,EM,Hurricane/Tropical,False,8
+7,EM,Other,False,6
+7,EM,Severe Storm,False,4
+7,FM,Fire,False,285
+8,DR,Fire,False,13
+8,DR,Flood,False,65
+8,DR,Geologic,False,4
+8,DR,Hurricane/Tropical,False,99
+8,DR,Other,False,4
+8,DR,Severe Storm,False,66
+8,EM,Fire,False,6
+8,EM,Flood,False,3
+8,EM,Hurricane/Tropical,False,94
+8,EM,Other,False,14
+8,EM,Severe Storm,False,11
+8,FM,Fire,False,332
+9,DR,Fire,False,9
+9,DR,Flood,False,75
+9,DR,Geologic,False,5
+9,DR,Hurricane/Tropical,False,127
+9,DR,Other,False,4
+9,DR,Severe Storm,False,63
+9,EM,Fire,False,3
+9,EM,Flood,False,2
+9,EM,Hurricane/Tropical,False,58
+9,EM,Other,False,5
+9,EM,Severe Storm,False,3
+9,FM,Fire,False,201
+10,DR,Fire,False,8
+10,DR,Flood,False,48
+10,DR,Geologic,False,6
+10,DR,Hurricane/Tropical,False,50
+10,DR,Other,False,2
+10,DR,Severe Storm,False,68
+10,DR,Winter,False,9
+10,EM,Fire,False,4
+10,EM,Flood,False,2
+10,EM,Hurricane/Tropical,False,39
+10,EM,Other,False,4
+10,EM,Severe Storm,False,6
+10,EM,Winter,False,1
+10,FM,Fire,False,80
+11,DR,Fire,False,7
+11,DR,Flood,False,34
+11,DR,Geologic,False,5
+11,DR,Hurricane/Tropical,False,19
+11,DR,Other,False,3
+11,DR,Severe Storm,False,59
+11,DR,Winter,False,6
+11,EM,Fire,False,1
+11,EM,Flood,False,1
+11,EM,Geologic,False,1
+11,EM,Hurricane/Tropical,False,5
+11,EM,Other,False,2
+11,EM,Severe Storm,False,1
+11,EM,Winter,False,3
+11,FM,Fire,False,53
+12,DR,Fire,False,5
+12,DR,Flood,False,41
+12,DR,Geologic,False,4
+12,DR,Hurricane/Tropical,False,11
+12,DR,Other,False,1
+12,DR,Severe Storm,False,101
+12,DR,Winter,False,46
+12,EM,Fire,False,2
+12,EM,Flood,False,5
+12,EM,Geologic,False,1
+12,EM,Other,False,2
+12,EM,Severe Storm,False,9
+12,EM,Winter,False,23
+12,FM,Fire,False,19

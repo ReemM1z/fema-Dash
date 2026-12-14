@@ -1,0 +1,149 @@
+"""Tests for app.py (the shell): header, sidebar filters, KPIs and reset, headless through AppTest; plus full-app runs
+over edge filters once the four view modules exist.
+
+Run from the project root: python -m pytest tests/test_app.py -q
+"""
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from dashboard import config as C
+from dashboard import data as D
+from dashboard.data import Filters
+
+VIEWS = ["trends", "damage_types", "seasonality", "geography"]
+VIEWS_READY = all((C.ROOT / "dashboard" / "views" / f"{v}.py").exists() for v in VIEWS)
+MONEY_LABELS = ("נזק", "מימון פדרלי", "שיעור המימון הפדרלי")
+
+
+def shell_page():
+    """Header + sidebar + KPIs, without the views. AppTest runs this as its own script, hence the local imports."""
+    import streamlit as st
+
+    import app
+    from dashboard.data import load_tables
+
+    app.render_header()
+    f = app.sidebar_filters()
+    st.session_state["_filters"] = f
+    if f is not None:
+        app.render_kpis(load_tables(), f)
+
+
+@pytest.fixture
+def at():
+    at = AppTest.from_function(shell_page, default_timeout=120)
+    at.run()
+    assert not at.exception
+    return at
+
+
+def metric(at, prefix):
+    (value,) = [m.value for m in at.metric if m.label.startswith(prefix)]
+    return value
+
+
+def kpi_note(at):
+    """The caption under the KPIs: the selection in words plus its caveats."""
+    (value,) = [c.value for c in at.main.caption if c.value.startswith("הבחירה:")]
+    return value
+
+
+def test_defaults_and_kpis(at):
+    assert at.session_state["_filters"] == Filters()
+    assert at.slider(key="year_range").value == C.DEFAULT_YEARS
+    assert at.toggle(key="include_covid").value is False
+    assert at.multiselect(key="decl_types").value == C.DECL_TYPES
+    assert at.multiselect(key="groups").value == C.GROUP_ORDER
+    assert at.session_state["selected_fips"] == [] and at.session_state["county_search"] is None
+    assert at.title[0].value.startswith("אסונות")
+    k = D.kpis(D.load_tables(), Filters())
+    assert len(at.metric) == 4 and all(m.help for m in at.metric)
+    assert metric(at, "הכרזות") == f"{k['n_declarations']:,}"
+    assert metric(at, "נזק") == C.fmt_money(k["damage"])
+    assert metric(at, "מימון פדרלי") == C.fmt_money(k["federal"])
+    assert metric(at, "שיעור") == f"{k['federal_share']:.0%}"
+    assert not any(m.label.endswith("*") for m in at.metric)  # 1999-2023 has no incomplete years
+    assert "1999–2023" in kpi_note(at) and "בלי קורונה" in kpi_note(at)
+
+
+def test_covid_toggle_adds_declarations(at):
+    before = int(metric(at, "הכרזות").replace(",", ""))
+    at.toggle(key="include_covid").set_value(True).run()
+    assert not at.exception
+    assert at.session_state["_filters"].include_covid is True
+    assert int(metric(at, "הכרזות").replace(",", "")) > before
+    assert "כולל קורונה" in kpi_note(at)
+
+
+def test_year_range_marks_missing_and_incomplete_money(at):
+    at.slider(key="year_range").set_value((1990, 2026)).run()
+    assert not at.exception
+    assert at.session_state["_filters"].years == (1990, 2026)
+    assert [m.label.endswith(" *") for m in at.metric].count(True) == 3
+    assert all(metric(at, label) for label in MONEY_LABELS)
+    note = kpi_note(at)
+    assert "מתחילים ב-1999" in note and "2024" in note
+
+
+@pytest.mark.parametrize("widget, key, value", [("multiselect", "decl_types", ["FM"]),
+                                                ("slider", "year_range", (C.FIRST_YEAR, 1990))])
+def test_no_money_shows_dash_and_one_note(at, widget, key, value):
+    getattr(at, widget)(key=key).set_value(value).run()
+    assert not at.exception
+    assert [metric(at, label) for label in MONEY_LABELS] == ["—"] * 3
+    note = kpi_note(at)
+    assert "אין נתוני מימון" in note and "הסכומים מתחילים" not in note
+
+
+def test_filters_keep_canonical_order(at):
+    at.multiselect(key="decl_types").set_value(["FM", "DR"])
+    at.multiselect(key="groups").set_value(["Fire", "Flood"]).run()
+    f = at.session_state["_filters"]
+    assert f.decl_types == ("DR", "FM") and f.groups == ("Flood", "Fire")
+
+
+def test_empty_groups_warns_and_skips_kpis(at):
+    at.multiselect(key="groups").set_value([]).run()
+    assert not at.exception
+    assert at.session_state["_filters"] is None
+    assert len(at.warning) == 1 and not at.metric
+
+
+def test_reset_restores_defaults_and_clears_brushing(at):
+    at.slider(key="year_range").set_value((1960, 1970))
+    at.toggle(key="include_covid").set_value(True)
+    at.multiselect(key="decl_types").set_value(["FM"])
+    at.multiselect(key="groups").set_value([]).run()
+    at.session_state["selected_fips"] = ["22071"]
+    at.session_state["county_search"] = "22071"
+    at.button(key="reset_filters").click().run()
+    assert not at.exception
+    assert at.session_state["_filters"] == Filters()
+    assert at.slider(key="year_range").value == C.DEFAULT_YEARS
+    assert at.multiselect(key="groups").value == C.GROUP_ORDER
+    assert at.session_state["selected_fips"] == [] and at.session_state["county_search"] is None
+    assert len(at.metric) == 4 and not at.warning
+
+
+# Full page, views included. Session state is preset before the first run, as a callback or a widget would set it.
+FULL_APP_CASES = {
+    "defaults": {},
+    "covid and all years": {"include_covid": True, "year_range": (C.FIRST_YEAR, C.LAST_YEAR)},
+    "FM only, no money": {"decl_types": ["FM"]},
+    "before 1999, no money": {"year_range": (C.FIRST_YEAR, 1990)},
+    "one group, one partial year": {"groups": ["Fire"], "year_range": (C.LAST_YEAR, C.LAST_YEAR)},
+    "brushed and searched counties": {"selected_fips": ["22071", "06037"], "county_search": "22071"},
+    "no groups": {"groups": []},
+}
+
+
+@pytest.mark.skipif(not VIEWS_READY, reason="the four view modules are not written yet")
+@pytest.mark.parametrize("state", FULL_APP_CASES.values(), ids=FULL_APP_CASES.keys())
+def test_full_app_runs(state):
+    at = AppTest.from_file(str(C.ROOT / "app.py"), default_timeout=180)
+    for key, value in state.items():
+        at.session_state[key] = value
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    if not state:
+        assert len(at.get("plotly_chart")) >= 4  # every view draws at least one chart with the defaults

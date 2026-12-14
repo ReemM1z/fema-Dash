@@ -1,0 +1,166 @@
+"""Tests for dashboard/views/trends.py (View 1): figure contract, the timeline brush, render() on edge filters.
+
+Run from the project root: python -m pytest tests/test_trends.py -q
+"""
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from dashboard import config
+from dashboard.data import Filters, load_tables, yearly_declarations, yearly_money
+from dashboard.views import trends as T
+
+SCRIPT = """
+import sys
+sys.path.insert(0, {root!r})
+from dashboard.data import Filters, load_tables
+from dashboard.views.trends import render
+render(load_tables(), Filters(**{kw!r}))
+"""
+REF_NAME = "חלוקת עלויות סטנדרטית 75%"
+
+
+@pytest.fixture(scope="module")
+def t():
+    return load_tables()
+
+
+def inputs(t, **kw):
+    f = Filters(**kw)
+    return yearly_declarations(t, f), yearly_money(t, f), f.years
+
+
+def plain(s):
+    return s.replace("\u202b", "").replace("\u202c", "")
+
+
+def test_timeline_default(t):
+    decl, money, years = inputs(t)
+    fig = T.timeline_figure(decl, money, years)
+    bars = [tr for tr in fig.data if tr.type == "bar"]
+    assert [plain(b.name) for b in bars] == [config.DECL_LABELS[d] for d in config.DECL_TYPES]   # DR on the baseline
+    assert [b.marker.color for b in bars] == [config.DECL_COLORS[d] for d in config.DECL_TYPES]
+    assert all(b.yaxis == "y" and len(b.x) == config.LAST_YEAR - config.FIRST_YEAR + 1 for b in bars)  # all years
+    lines = {tr.line.color: tr for tr in fig.data if tr.yaxis == "y2"}
+    damage, federal = lines[config.DAMAGE_COLOR], lines[config.FEDERAL_COLOR]
+    assert damage.fill == "tozeroy" and federal.fill is None and damage.line.width == federal.line.width == 2
+    assert list(damage.y) == pytest.approx((money.damage / 1e9).tolist())    # one $B axis for both
+    share = next(tr for tr in fig.data if tr.yaxis == "y3")
+    assert share.mode == "lines+markers" and list(share.y) == pytest.approx(money.federalShare.tolist(), nan_ok=True)
+    assert all(tr.hovertemplate.endswith("<extra></extra>") for tr in fig.data)
+
+    lay = fig.layout
+    assert (lay.hovermode, lay.dragmode, lay.selectdirection, lay.barmode) == ("x unified", "select", "h", "stack")
+    assert lay.xaxis.range == (config.FIRST_YEAR - 0.5, config.LAST_YEAR + 0.5)
+    assert (lay.yaxis2.tickprefix, lay.yaxis2.ticksuffix, lay.yaxis3.tickformat) == ("$", "B", ".0%")
+    band = [s for s in lay.shapes if s.fillcolor == config.SELECTION_FILL]
+    assert sorted(s.xref for s in band) == ["x", "x2", "x3"] and {(s.x0, s.x1) for s in band} == {(1998.5, 2023.5)}
+    ref = [s for s in lay.shapes if s.type == "line"]
+    assert len(ref) == 1 and (ref[0].y0, ref[0].yref, ref[0].line.dash) == (T.STANDARD_SHARE, "y3", "dash")
+    notes = [plain(a.text) for a in lay.annotations]
+    assert {REF_NAME, "מימון חלקי"} <= set(notes)
+    peak = money.loc[money.damage.idxmax()]                                   # direct labels at the peak year
+    assert f"{config.fmt_money(peak.damage)}  נזק (עלות שיקום מוערכת)" in notes
+    assert f"{config.fmt_money(peak.federal)}  מימון פדרלי" in notes
+
+
+def test_timeline_marks_incomplete_years(t):
+    decl, money, years = inputs(t)
+    fig = T.timeline_figure(decl, money, years)
+    veil = [s for s in fig.layout.shapes if s.layer == "above"]          # lightens 2024+ on the money rows
+    assert sorted(s.xref for s in veil) == ["x2", "x3"]
+    assert {(s.x0, s.x1) for s in veil} == {(config.FUNDING_INCOMPLETE_FROM - 0.5, config.LAST_YEAR + 0.5)}
+    damage = next(tr for tr in fig.data if tr.yaxis == "y2" and tr.line.color == config.DAMAGE_COLOR)
+    assert [c.endswith("מימון חלקי") for c in damage.customdata] == money.incomplete.tolist()
+
+
+def test_timeline_lists_only_present_types(t):
+    decl, money, years = inputs(t, groups=("Flood",))                    # floods have no FM declarations
+    names = [plain(tr.name) for tr in T.timeline_figure(decl, money, years).data if tr.type == "bar"]
+    assert names == [config.DECL_LABELS["DR"], config.DECL_LABELS["EM"]]
+
+
+def test_timeline_without_money(t):
+    decl, money, years = inputs(t, decl_types=("FM",))                   # FM has no PA money
+    fig = T.timeline_figure(decl, money, years)
+    assert [plain(tr.name) for tr in fig.data if tr.type == "bar"] == [config.DECL_LABELS["FM"]]
+    assert "אין נתוני מימון לסינון הנוכחי" in [a.text for a in fig.layout.annotations]
+    assert fig.layout.yaxis2.range == (0, 1) and fig.layout.yaxis3.range == (0.5, 1.0)
+
+
+def test_scatter_default(t):
+    _, money, years = inputs(t)
+    fig = T.share_scatter_figure(money, years)
+    path, outside, inside, *keys = fig.data
+    m = money[money.damage > 0]
+    assert path.mode == "lines" and path.line.color == config.CONTEXT_COLOR and list(path.x) == m.damage.tolist()
+    assert list(inside.marker.color) == list(range(1999, 2024))
+    assert (inside.marker.cmin, inside.marker.cmax) == (config.MONEY_FROM, config.LAST_YEAR)   # a year keeps its color
+    assert inside.marker.colorbar.title.text == "שנה" and inside.marker.colorscale[-1][1] == config._BLUE_STEPS[-1]
+    assert outside.marker.color == config.CONTEXT_COLOR and set(outside.marker.symbol) == {"circle-open"}  # 2024-26
+    assert all(tr.hovertemplate.endswith("<extra></extra>") for tr in (outside, inside))
+    assert sorted(int(a.text) for a in fig.layout.annotations) == [1999, 2000, 2017, 2022, 2023]  # ends and extremes
+    assert fig.layout.xaxis.type == "log" and all(s.startswith("$") for s in fig.layout.xaxis.ticktext)
+    assert fig.layout.yaxis.tickformat == ".0%" and fig.layout.shapes[0].y0 == T.STANDARD_SHARE
+    assert [plain(k.name) for k in keys] == ["שנה מחוץ לטווח הנבחר", "מימון חלקי (2024 ואילך)", REF_NAME]
+    assert all(k.x == (None,) and k.showlegend for k in keys)                # legend keys carry no data
+
+
+def test_scatter_range_without_money(t):
+    _, money, _ = inputs(t)
+    fig = T.share_scatter_figure(money, (1960, 1980))
+    assert len(fig.data[2].x) == 0 and not fig.layout.annotations             # nothing coloured, nothing labelled
+    assert len(fig.data[1].x) == money.damage.gt(0).sum()                     # every money year stays as context
+
+
+def test_log_ticks():
+    assert T._log_ticks(7.07e8, 8.68e10) == [1e9, 2e9, 5e9, 1e10, 2e10, 5e10, 1e11]
+    assert T._log_ticks(1.19e7, 8.37e10) == [1e7, 1e8, 1e9, 1e10, 1e11]      # past three decades: powers of ten
+    assert [T._money_tick(v) for v in (1e7, 2e9, 1e11)] == ["$10M", "$2B", "$100B"]
+
+
+@pytest.mark.parametrize("selection, expected", [
+    ({"points": [{"x": 2008}, {"x": 2005}, {"x": 2012}], "box": [{"x": [2004.6, 2012.3]}]}, (2005, 2012)),
+    ({"points": [], "box": [{"xref": "x2", "x": [2010.4, 2004.6]}]}, (2005, 2010)),   # money row: no points, box
+    ({"points": [], "box": [{"x": [2019.7, 2040.0]}]}, (2020, config.LAST_YEAR)),     # clamped to the data
+    ({"points": [], "box": [{"x": [1940.0, 1954.2]}]}, (config.FIRST_YEAR, 1954)),
+    ({"points": [], "box": [], "lasso": []}, config.DEFAULT_YEARS),                   # double-click cleared it
+    ({"points": [], "box": [{"x": [2005.2, 2005.8]}]}, config.DEFAULT_YEARS),         # no year centre inside
+])
+def test_timeline_brush_sets_year_range(monkeypatch, selection, expected):
+    state = {"year_range": config.DEFAULT_YEARS, "timeline_chart": {"selection": selection}}
+    monkeypatch.setattr(T.st, "session_state", state)
+    T._on_timeline_select()
+    assert state["year_range"] == expected and all(type(y) is int for y in state["year_range"])
+
+
+def test_tables(t):
+    decl, money, years = inputs(t)
+    tl = T.timeline_table(decl, money)
+    assert len(tl) == config.LAST_YEAR - config.FIRST_YEAR + 1 and tl.columns[0] == "שנה"
+    assert tl["נזק"].isna().sum() == config.MONEY_FROM - config.FIRST_YEAR          # no money before 1999
+    assert tl.set_index("שנה").loc[config.PARTIAL_YEAR, "הערה"] == "שנה חלקית, מימון חלקי"
+    sc = T.scatter_table(money, years)
+    assert (sc["בטווח הנבחר"] == "כן").sum() == 25 and (sc["הערה"] == "מימון חלקי").sum() == 3
+
+
+@pytest.mark.parametrize("kw, charts, infos", [
+    ({}, 2, 0),
+    (dict(years=(config.FIRST_YEAR, config.LAST_YEAR), include_covid=True), 2, 0),
+    (dict(groups=("Flood",)), 2, 0),
+    (dict(years=(2024, 2026)), 2, 0),        # incomplete funding: drawn lighter, no note needed
+    (dict(years=(1960, 1980)), 2, 1),        # no money in range: gray context + a note
+    (dict(decl_types=("FM",)), 1, 2),        # no PA money: declarations only
+    (dict(groups=()), 0, 1),                 # nothing to draw
+])
+def test_render(kw, charts, infos):
+    at = AppTest.from_string(SCRIPT.format(root=str(config.ROOT), kw=kw)).run(timeout=180)
+    assert not at.exception
+    assert (len(at.get("plotly_chart")), len(at.info), len(at.dataframe)) == (charts, infos, charts)
+    assert at.header[0].value == "מגמות לאורך זמן: האם ההכרזות עולות יחד עם הנזק והמימון?"
+    assert [e.label for e in at.expander] == ["הצגה כטבלה"] * charts
+
+
+def test_render_single_year_text():
+    at = AppTest.from_string(SCRIPT.format(root=str(config.ROOT), kw=dict(years=(1970, 1970)))).run(timeout=180)
+    assert not at.exception
+    assert "(1970)" in at.caption[0].value and "(1970)" in at.info[0].value      # not "1970–1970"

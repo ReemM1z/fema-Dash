@@ -1,0 +1,538 @@
+year,declarationType,disasterGroup,isCovid,nDeclarations
+1953,DR,Fire,False,1
+1953,DR,Flood,False,5
+1953,DR,Other,False,1
+1953,DR,Severe Storm,False,6
+1954,DR,Flood,False,7
+1954,DR,Geologic,False,1
+1954,DR,Hurricane/Tropical,False,7
+1954,DR,Other,False,1
+1954,DR,Severe Storm,False,1
+1955,DR,Flood,False,8
+1955,DR,Geologic,False,1
+1955,DR,Hurricane/Tropical,False,7
+1955,DR,Other,False,1
+1955,DR,Severe Storm,False,1
+1956,DR,Fire,False,1
+1956,DR,Flood,False,7
+1956,DR,Hurricane/Tropical,False,2
+1956,DR,Other,False,1
+1956,DR,Severe Storm,False,5
+1957,DR,Flood,False,10
+1957,DR,Hurricane/Tropical,False,2
+1957,DR,Other,False,1
+1957,DR,Severe Storm,False,3
+1958,DR,Flood,False,5
+1958,DR,Hurricane/Tropical,False,1
+1958,DR,Severe Storm,False,1
+1959,DR,Flood,False,6
+1959,DR,Hurricane/Tropical,False,1
+1960,DR,Fire,False,1
+1960,DR,Flood,False,3
+1960,DR,Geologic,False,1
+1960,DR,Hurricane/Tropical,False,2
+1960,DR,Other,False,2
+1960,DR,Severe Storm,False,3
+1961,DR,Fire,False,1
+1961,DR,Flood,False,10
+1961,DR,Hurricane/Tropical,False,1
+1962,DR,Flood,False,17
+1962,DR,Hurricane/Tropical,False,1
+1962,DR,Other,False,2
+1962,DR,Severe Storm,False,2
+1963,DR,Flood,False,16
+1963,DR,Hurricane/Tropical,False,3
+1963,DR,Other,False,1
+1964,DR,Flood,False,15
+1964,DR,Geologic,False,1
+1964,DR,Hurricane/Tropical,False,5
+1964,DR,Other,False,3
+1964,DR,Winter,False,1
+1965,DR,Flood,False,9
+1965,DR,Geologic,False,1
+1965,DR,Hurricane/Tropical,False,3
+1965,DR,Other,False,4
+1965,DR,Severe Storm,False,8
+1966,DR,Flood,False,9
+1966,DR,Hurricane/Tropical,False,1
+1966,DR,Severe Storm,False,1
+1967,DR,Fire,False,1
+1967,DR,Flood,False,6
+1967,DR,Hurricane/Tropical,False,1
+1967,DR,Severe Storm,False,2
+1968,DR,Flood,False,10
+1968,DR,Hurricane/Tropical,False,1
+1968,DR,Severe Storm,False,6
+1968,DR,Winter,False,1
+1969,DR,Flood,False,21
+1969,DR,Hurricane/Tropical,False,5
+1969,DR,Severe Storm,False,3
+1970,DR,Fire,False,1
+1970,DR,Flood,False,12
+1970,DR,Hurricane/Tropical,False,1
+1970,DR,Severe Storm,False,3
+1970,FM,Fire,False,2
+1971,DR,Flood,False,10
+1971,DR,Geologic,False,1
+1971,DR,Hurricane/Tropical,False,2
+1971,DR,Severe Storm,False,3
+1971,DR,Winter,False,1
+1971,FM,Fire,False,3
+1972,DR,Flood,False,43
+1972,DR,Other,False,2
+1972,DR,Severe Storm,False,2
+1972,DR,Winter,False,1
+1973,DR,Fire,False,1
+1973,DR,Flood,False,35
+1973,DR,Geologic,False,2
+1973,DR,Severe Storm,False,8
+1973,FM,Fire,False,9
+1974,DR,Flood,False,32
+1974,DR,Hurricane/Tropical,False,1
+1974,DR,Other,False,1
+1974,DR,Severe Storm,False,11
+1974,DR,Winter,False,1
+1974,EM,Flood,False,1
+1974,EM,Other,False,3
+1974,EM,Severe Storm,False,1
+1974,FM,Fire,False,2
+1975,DR,Fire,False,1
+1975,DR,Flood,False,23
+1975,DR,Geologic,False,1
+1975,DR,Severe Storm,False,13
+1975,EM,Flood,False,2
+1975,EM,Other,False,1
+1975,EM,Severe Storm,False,3
+1975,FM,Fire,False,1
+1976,DR,Flood,False,18
+1976,DR,Hurricane/Tropical,False,3
+1976,DR,Severe Storm,False,5
+1976,DR,Winter,False,2
+1976,EM,Flood,False,1
+1976,EM,Other,False,7
+1976,FM,Fire,False,7
+1977,DR,Flood,False,15
+1977,DR,Severe Storm,False,1
+1977,DR,Winter,False,6
+1977,EM,Fire,False,1
+1977,EM,Flood,False,1
+1977,EM,Other,False,23
+1977,EM,Severe Storm,False,1
+1977,EM,Winter,False,8
+1977,FM,Fire,False,5
+1978,DR,Flood,False,21
+1978,DR,Severe Storm,False,3
+1978,DR,Winter,False,1
+1978,EM,Fire,False,1
+1978,EM,Other,False,1
+1978,EM,Severe Storm,False,5
+1978,EM,Winter,False,7
+1978,FM,Fire,False,2
+1979,DR,Flood,False,23
+1979,DR,Geologic,False,1
+1979,DR,Hurricane/Tropical,False,5
+1979,DR,Severe Storm,False,12
+1979,EM,Flood,False,6
+1979,EM,Severe Storm,False,2
+1979,EM,Winter,False,2
+1979,FM,Fire,False,7
+1980,DR,Fire,False,1
+1980,DR,Flood,False,12
+1980,DR,Geologic,False,2
+1980,DR,Hurricane/Tropical,False,2
+1980,DR,Severe Storm,False,6
+1980,EM,Other,False,4
+1980,EM,Severe Storm,False,2
+1980,FM,Fire,False,2
+1981,DR,Fire,False,2
+1981,DR,Flood,False,7
+1981,DR,Hurricane/Tropical,False,1
+1981,DR,Other,False,1
+1981,DR,Severe Storm,False,4
+1981,FM,Fire,False,3
+1982,DR,Fire,False,1
+1982,DR,Flood,False,18
+1982,DR,Hurricane/Tropical,False,1
+1982,DR,Severe Storm,False,4
+1982,EM,Flood,False,1
+1982,EM,Severe Storm,False,2
+1983,DR,Flood,False,13
+1983,DR,Geologic,False,2
+1983,DR,Hurricane/Tropical,False,1
+1983,DR,Severe Storm,False,5
+1983,EM,Flood,False,1
+1983,FM,Fire,False,2
+1984,DR,Flood,False,19
+1984,DR,Hurricane/Tropical,False,2
+1984,DR,Severe Storm,False,10
+1984,DR,Winter,False,3
+1984,EM,Flood,False,1
+1984,EM,Severe Storm,False,3
+1984,FM,Fire,False,4
+1985,DR,Fire,False,1
+1985,DR,Flood,False,10
+1985,DR,Hurricane/Tropical,False,11
+1985,DR,Severe Storm,False,3
+1985,DR,Winter,False,2
+1985,FM,Fire,False,9
+1986,DR,Flood,False,23
+1986,DR,Hurricane/Tropical,False,2
+1986,DR,Severe Storm,False,3
+1986,FM,Fire,False,1
+1987,DR,Fire,False,1
+1987,DR,Flood,False,10
+1987,DR,Geologic,False,1
+1987,DR,Hurricane/Tropical,False,4
+1987,DR,Severe Storm,False,6
+1987,DR,Winter,False,1
+1987,EM,Other,False,1
+1987,FM,Fire,False,7
+1988,DR,Fire,False,2
+1988,DR,Flood,False,2
+1988,DR,Hurricane/Tropical,False,4
+1988,DR,Severe Storm,False,3
+1988,FM,Fire,False,5
+1989,DR,Flood,False,17
+1989,DR,Geologic,False,1
+1989,DR,Hurricane/Tropical,False,4
+1989,DR,Severe Storm,False,8
+1989,DR,Winter,False,1
+1989,FM,Fire,False,1
+1990,DR,Fire,False,1
+1990,DR,Flood,False,16
+1990,DR,Geologic,False,1
+1990,DR,Hurricane/Tropical,False,5
+1990,DR,Severe Storm,False,12
+1990,DR,Winter,False,3
+1990,FM,Fire,False,5
+1991,DR,Fire,False,2
+1991,DR,Flood,False,13
+1991,DR,Hurricane/Tropical,False,11
+1991,DR,Severe Storm,False,10
+1991,DR,Winter,False,7
+1991,FM,Fire,False,2
+1992,DR,Fire,False,2
+1992,DR,Flood,False,18
+1992,DR,Geologic,False,2
+1992,DR,Hurricane/Tropical,False,6
+1992,DR,Severe Storm,False,17
+1992,EM,Other,False,2
+1992,FM,Fire,False,6
+1993,DR,Fire,False,1
+1993,DR,Flood,False,15
+1993,DR,Geologic,False,2
+1993,DR,Hurricane/Tropical,False,1
+1993,DR,Other,False,1
+1993,DR,Severe Storm,False,12
+1993,EM,Other,False,1
+1993,EM,Winter,False,18
+1993,FM,Fire,False,7
+1994,DR,Flood,False,3
+1994,DR,Geologic,False,1
+1994,DR,Other,False,3
+1994,DR,Severe Storm,False,23
+1994,DR,Winter,False,6
+1994,EM,Flood,False,1
+1994,FM,Fire,False,20
+1995,DR,Flood,False,5
+1995,DR,Hurricane/Tropical,False,6
+1995,DR,Other,False,1
+1995,DR,Severe Storm,False,19
+1995,DR,Winter,False,1
+1995,EM,Hurricane/Tropical,False,1
+1995,EM,Other,False,1
+1995,FM,Fire,False,4
+1996,DR,Fire,False,2
+1996,DR,Flood,False,26
+1996,DR,Hurricane/Tropical,False,6
+1996,DR,Severe Storm,False,26
+1996,DR,Winter,False,15
+1996,EM,Fire,False,3
+1996,EM,Flood,False,1
+1996,EM,Other,False,2
+1996,EM,Severe Storm,False,2
+1996,FM,Fire,False,75
+1997,DR,Flood,False,11
+1997,DR,Hurricane/Tropical,False,4
+1997,DR,Severe Storm,False,27
+1997,DR,Winter,False,2
+1997,FM,Fire,False,3
+1998,DR,Fire,False,1
+1998,DR,Flood,False,6
+1998,DR,Geologic,False,1
+1998,DR,Hurricane/Tropical,False,10
+1998,DR,Other,False,2
+1998,DR,Severe Storm,False,44
+1998,DR,Winter,False,1
+1998,EM,Fire,False,2
+1998,EM,Hurricane/Tropical,False,5
+1998,EM,Other,False,1
+1998,EM,Severe Storm,False,1
+1998,FM,Fire,False,54
+1999,DR,Flood,False,3
+1999,DR,Hurricane/Tropical,False,17
+1999,DR,Severe Storm,False,26
+1999,DR,Winter,False,4
+1999,EM,Fire,False,4
+1999,EM,Hurricane/Tropical,False,11
+1999,EM,Winter,False,5
+1999,FM,Fire,False,40
+2000,DR,Fire,False,3
+2000,DR,Flood,False,2
+2000,DR,Geologic,False,1
+2000,DR,Severe Storm,False,37
+2000,DR,Winter,False,2
+2000,EM,Fire,False,1
+2000,EM,Other,False,2
+2000,EM,Winter,False,3
+2000,FM,Fire,False,63
+2001,DR,Fire,False,1
+2001,DR,Flood,False,5
+2001,DR,Geologic,False,2
+2001,DR,Other,False,1
+2001,DR,Severe Storm,False,32
+2001,DR,Winter,False,4
+2001,EM,Fire,False,2
+2001,EM,Winter,False,9
+2001,FM,Fire,False,44
+2002,DR,Fire,False,2
+2002,DR,Flood,False,4
+2002,DR,Geologic,False,2
+2002,DR,Hurricane/Tropical,False,10
+2002,DR,Severe Storm,False,26
+2002,DR,Winter,False,5
+2002,FM,Fire,False,69
+2003,DR,Fire,False,2
+2003,DR,Hurricane/Tropical,False,10
+2003,DR,Severe Storm,False,38
+2003,DR,Winter,False,6
+2003,EM,Other,False,6
+2003,EM,Severe Storm,False,3
+2003,EM,Winter,False,10
+2003,FM,Fire,False,48
+2004,DR,Fire,False,1
+2004,DR,Flood,False,2
+2004,DR,Geologic,False,1
+2004,DR,Hurricane/Tropical,False,19
+2004,DR,Severe Storm,False,44
+2004,DR,Winter,False,1
+2004,EM,Winter,False,7
+2004,FM,Fire,False,43
+2005,DR,Flood,False,2
+2005,DR,Hurricane/Tropical,False,13
+2005,DR,Severe Storm,False,31
+2005,DR,Winter,False,2
+2005,EM,Hurricane/Tropical,False,46
+2005,EM,Severe Storm,False,7
+2005,EM,Winter,False,15
+2005,FM,Fire,False,39
+2006,DR,Fire,False,3
+2006,DR,Flood,False,2
+2006,DR,Geologic,False,1
+2006,DR,Severe Storm,False,45
+2006,DR,Winter,False,1
+2006,EM,Severe Storm,False,1
+2006,EM,Winter,False,4
+2006,FM,Fire,False,86
+2007,DR,Fire,False,1
+2007,DR,Flood,False,1
+2007,DR,Severe Storm,False,56
+2007,DR,Winter,False,5
+2007,EM,Fire,False,1
+2007,EM,Hurricane/Tropical,False,1
+2007,EM,Other,False,2
+2007,EM,Severe Storm,False,1
+2007,EM,Winter,False,8
+2007,FM,Fire,False,60
+2008,DR,Fire,False,1
+2008,DR,Flood,False,3
+2008,DR,Hurricane/Tropical,False,9
+2008,DR,Severe Storm,False,57
+2008,DR,Winter,False,5
+2008,EM,Fire,False,2
+2008,EM,Hurricane/Tropical,False,7
+2008,EM,Severe Storm,False,5
+2008,EM,Winter,False,3
+2008,FM,Fire,False,51
+2009,DR,Fire,False,1
+2009,DR,Flood,False,3
+2009,DR,Geologic,False,1
+2009,DR,Hurricane/Tropical,False,1
+2009,DR,Severe Storm,False,48
+2009,DR,Winter,False,5
+2009,EM,Fire,False,1
+2009,EM,Other,False,1
+2009,EM,Severe Storm,False,1
+2009,EM,Winter,False,4
+2009,FM,Fire,False,49
+2010,DR,Flood,False,7
+2010,DR,Geologic,False,1
+2010,DR,Hurricane/Tropical,False,2
+2010,DR,Severe Storm,False,59
+2010,DR,Winter,False,12
+2010,EM,Flood,False,2
+2010,EM,Hurricane/Tropical,False,3
+2010,EM,Other,False,1
+2010,EM,Severe Storm,False,3
+2010,FM,Fire,False,18
+2011,DR,Fire,False,2
+2011,DR,Flood,False,19
+2011,DR,Geologic,False,5
+2011,DR,Hurricane/Tropical,False,16
+2011,DR,Severe Storm,False,52
+2011,DR,Winter,False,5
+2011,EM,Flood,False,8
+2011,EM,Hurricane/Tropical,False,14
+2011,EM,Severe Storm,False,7
+2011,FM,Fire,False,114
+2012,DR,Fire,False,3
+2012,DR,Flood,False,3
+2012,DR,Hurricane/Tropical,False,15
+2012,DR,Severe Storm,False,26
+2012,EM,Hurricane/Tropical,False,14
+2012,EM,Severe Storm,False,2
+2012,FM,Fire,False,49
+2013,DR,Fire,False,4
+2013,DR,Flood,False,15
+2013,DR,Geologic,False,1
+2013,DR,Hurricane/Tropical,False,2
+2013,DR,Other,False,1
+2013,DR,Severe Storm,False,36
+2013,DR,Winter,False,3
+2013,EM,Flood,False,2
+2013,EM,Other,False,2
+2013,EM,Severe Storm,False,1
+2013,FM,Fire,False,28
+2014,DR,Fire,False,1
+2014,DR,Flood,False,10
+2014,DR,Geologic,False,3
+2014,DR,Severe Storm,False,24
+2014,DR,Winter,False,7
+2014,EM,Fire,False,1
+2014,EM,Geologic,False,1
+2014,EM,Other,False,1
+2014,EM,Winter,False,3
+2014,FM,Fire,False,33
+2015,DR,Fire,False,2
+2015,DR,Flood,False,9
+2015,DR,Hurricane/Tropical,False,2
+2015,DR,Severe Storm,False,25
+2015,DR,Winter,False,5
+2015,EM,Fire,False,1
+2015,EM,Severe Storm,False,1
+2015,FM,Fire,False,34
+2016,DR,Fire,False,1
+2016,DR,Flood,False,16
+2016,DR,Geologic,False,1
+2016,DR,Hurricane/Tropical,False,6
+2016,DR,Severe Storm,False,17
+2016,DR,Winter,False,5
+2016,EM,Flood,False,2
+2016,EM,Hurricane/Tropical,False,4
+2016,EM,Other,False,1
+2016,FM,Fire,False,50
+2017,DR,Fire,False,1
+2017,DR,Flood,False,13
+2017,DR,Hurricane/Tropical,False,12
+2017,DR,Severe Storm,False,30
+2017,DR,Winter,False,3
+2017,EM,Fire,False,1
+2017,EM,Flood,False,1
+2017,EM,Hurricane/Tropical,False,14
+2017,FM,Fire,False,62
+2018,DR,Fire,False,4
+2018,DR,Flood,False,17
+2018,DR,Geologic,False,2
+2018,DR,Hurricane/Tropical,False,12
+2018,DR,Severe Storm,False,21
+2018,DR,Winter,False,3
+2018,EM,Fire,False,2
+2018,EM,Geologic,False,1
+2018,EM,Hurricane/Tropical,False,11
+2018,FM,Fire,False,51
+2019,DR,Flood,False,25
+2019,DR,Geologic,False,1
+2019,DR,Hurricane/Tropical,False,6
+2019,DR,Severe Storm,False,29
+2019,EM,Flood,False,3
+2019,EM,Geologic,False,1
+2019,EM,Hurricane/Tropical,False,8
+2019,EM,Severe Storm,False,3
+2019,FM,Fire,False,25
+2020,DR,Biological,True,57
+2020,DR,Fire,False,3
+2020,DR,Flood,False,7
+2020,DR,Geologic,False,2
+2020,DR,Hurricane/Tropical,False,12
+2020,DR,Severe Storm,False,22
+2020,DR,Winter,False,1
+2020,EM,Biological,True,108
+2020,EM,Fire,False,1
+2020,EM,Flood,False,1
+2020,EM,Geologic,False,1
+2020,EM,Hurricane/Tropical,False,21
+2020,EM,Severe Storm,False,1
+2020,FM,Fire,False,78
+2021,DR,Biological,True,2
+2021,DR,Fire,False,7
+2021,DR,Flood,False,9
+2021,DR,Geologic,False,1
+2021,DR,Hurricane/Tropical,False,13
+2021,DR,Other,False,1
+2021,DR,Severe Storm,False,16
+2021,DR,Winter,False,9
+2021,EM,Fire,False,1
+2021,EM,Hurricane/Tropical,False,10
+2021,EM,Other,False,3
+2021,EM,Severe Storm,False,5
+2021,EM,Winter,False,3
+2021,FM,Fire,False,40
+2022,DR,Fire,False,1
+2022,DR,Flood,False,11
+2022,DR,Geologic,False,1
+2022,DR,Hurricane/Tropical,False,5
+2022,DR,Severe Storm,False,26
+2022,DR,Winter,False,3
+2022,EM,Hurricane/Tropical,False,6
+2022,EM,Other,False,2
+2022,EM,Winter,False,2
+2022,FM,Fire,False,33
+2023,DR,Fire,False,1
+2023,DR,Flood,False,21
+2023,DR,Geologic,False,2
+2023,DR,Hurricane/Tropical,False,7
+2023,DR,Severe Storm,False,31
+2023,DR,Winter,False,9
+2023,EM,Flood,False,3
+2023,EM,Hurricane/Tropical,False,8
+2023,EM,Other,False,2
+2023,FM,Fire,False,30
+2024,DR,Fire,False,7
+2024,DR,Flood,False,20
+2024,DR,Geologic,False,3
+2024,DR,Hurricane/Tropical,False,21
+2024,DR,Severe Storm,False,45
+2024,DR,Winter,False,4
+2024,EM,Hurricane/Tropical,False,16
+2024,EM,Severe Storm,False,4
+2024,FM,Fire,False,62
+2025,DR,Fire,False,3
+2025,DR,Flood,False,11
+2025,DR,Hurricane/Tropical,False,1
+2025,DR,Severe Storm,False,27
+2025,DR,Winter,False,3
+2025,EM,Flood,False,3
+2025,EM,Severe Storm,False,4
+2025,FM,Fire,False,67
+2026,DR,Fire,False,2
+2026,DR,Flood,False,12
+2026,DR,Geologic,False,1
+2026,DR,Hurricane/Tropical,False,9
+2026,DR,Severe Storm,False,25
+2026,DR,Winter,False,9
+2026,EM,Fire,False,2
+2026,EM,Flood,False,3
+2026,EM,Hurricane/Tropical,False,10
+2026,EM,Other,False,3
+2026,EM,Winter,False,12
+2026,FM,Fire,False,64
