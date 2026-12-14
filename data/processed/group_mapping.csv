@@ -1,0 +1,28 @@
+incidentType,disasterGroup,groupHebrew
+Hurricane,Hurricane/Tropical,הוריקן וסערה טרופית
+Typhoon,Hurricane/Tropical,הוריקן וסערה טרופית
+Tropical Storm,Hurricane/Tropical,הוריקן וסערה טרופית
+Tropical Depression,Hurricane/Tropical,הוריקן וסערה טרופית
+Severe Storm,Severe Storm,סערה קשה וטורנדו
+Tornado,Severe Storm,סערה קשה וטורנדו
+Straight-Line Winds,Severe Storm,סערה קשה וטורנדו
+Coastal Storm,Severe Storm,סערה קשה וטורנדו
+Flood,Flood,שיטפון
+Dam/Levee Break,Flood,שיטפון
+Snowstorm,Winter,"סופת חורף, שלג וקרח"
+Severe Ice Storm,Winter,"סופת חורף, שלג וקרח"
+Winter Storm,Winter,"סופת חורף, שלג וקרח"
+Freezing,Winter,"סופת חורף, שלג וקרח"
+Fire,Fire,שריפה
+Earthquake,Geologic,"גיאולוגי (רעידת אדמה, הר געש, מפולת)"
+Volcanic Eruption,Geologic,"גיאולוגי (רעידת אדמה, הר געש, מפולת)"
+Tsunami,Geologic,"גיאולוגי (רעידת אדמה, הר געש, מפולת)"
+Mud/Landslide,Geologic,"גיאולוגי (רעידת אדמה, הר געש, מפולת)"
+Biological,Biological,ביולוגי (קורונה)
+Drought,Other,"אחר (בצורת, כימי, טרור...)"
+Fishing Losses,Other,"אחר (בצורת, כימי, טרור...)"
+Chemical,Other,"אחר (בצורת, כימי, טרור...)"
+Toxic Substances,Other,"אחר (בצורת, כימי, טרור...)"
+Human Cause,Other,"אחר (בצורת, כימי, טרור...)"
+Terrorist,Other,"אחר (בצורת, כימי, טרור...)"
+Other,Other,"אחר (בצורת, כימי, טרור...)"

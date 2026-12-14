@@ -1,0 +1,159 @@
+"""FEMA disasters and the federal response, 1953-2026. Entry point: streamlit run app.py
+
+The shell only: header, global sidebar filters, KPI row and footer. Each section of the page is a view module in
+dashboard/views/ with render(t, f); main() imports them late so the shell can be tested on its own.
+"""
+from copy import copy
+
+import streamlit as st
+
+from dashboard import config as C
+from dashboard.data import Filters, kpis, load_tables
+
+# Session-state contract shared with the views: the sidebar filters and the county brushing.
+DEFAULTS = {"year_range": C.DEFAULT_YEARS, "include_covid": False, "decl_types": C.DECL_TYPES,
+            "groups": C.GROUP_ORDER, "selected_fips": [], "county_search": None}
+
+ABOUT_DATA = """
+- **כסף רק מ-1999.** לפני 1999 כמעט אין פרויקטים במאגר ה-PA, ולכן הנזק והמימון מוצגים מ-1999. מספר ההכרזות מוצג מ-1953.
+- **מ-2024 המימון חלקי.** האסונות האלה עדיין מקבלים התחייבויות, והסכומים שלהם יגדלו. 2026 היא שנה חלקית (הנתונים נמשכו בנובמבר 2026).
+- **דולרים נומינליים**, בלי תיקון לאינפלציה.
+- **Statewide:** 50.7% מעלות השיקום שייכים לפרויקטים ברמת המדינה כולה. הם נספרים במדינה ובסיכומים, אבל לא במפת המחוזות.
+- **קורונה** מוסתרת כברירת מחדל: 31% מכלל עלות השיקום, כולה בהכרזות של 2020.
+- **הכרזה** נספרת פעם אחת, גם אם כללה מחוזות רבים.
+"""
+
+
+def render_header():
+    st.title("אסונות בארה״ב והתגובה הפדרלית, 1953–⁠2026")  # word joiner: never wrap inside the range
+    how, intro = st.columns([2, 3], gap="large")  # columns run left to right, so the intro sits on the right
+    intro.markdown(
+        "**השאלה המרכזית:** האם הזינוק במספר הכרזות האסון מאז 1953 משקף עלייה בנזק לתשתיות הציבוריות "
+        "ובמימון הפדרלי, או שינוי במדיניות ההכרזה והמימון?\n\n"
+        "הדף מחבר שני מאגרים של FEMA: כל הכרזות האסון מ-1953, ופרויקטי השיקום של תשתיות ציבוריות "
+        "(כבישים, גשרים, מבני ציבור, מים וחשמל) שמומנו בתוכנית Public Assistance (PA) מ-1999. "
+        "**נזק** הוא עלות השיקום המוערכת של הפרויקטים, ו**מימון פדרלי** הוא החלק שהממשל הפדרלי התחייב לשלם. "
+        "ארבעה חלקים עונים על השאלה: מגמות לאורך זמן, סוגי האסון שמאחורי קפיצות הנזק, עונתיות ופיזור גיאוגרפי.")
+    how.markdown(
+        "**איך משתמשים**\n\n"
+        "- המסננים בסרגל הצד חלים על כל הגרפים.\n"
+        "- גרירת מלבן על ציר הזמן בחלק המגמות בוחרת טווח שנים.\n"
+        "- סימון מחוזות (מלבן או לאסו) בגרף הפיזור של המחוזות מסמן אותם במפה.\n"
+        "- התיבה 'איתור מחוז' בחלק הגיאוגרפי מוצאת מחוז לפי שמו ופותחת את כרטיס המחוז.\n"
+        "- מעבר עם העכבר מציג ערכים מדויקים, ו'הצגה כטבלה' מתחת לכל גרף פותחת את הנתונים.")
+
+
+def reset_filters():
+    """on_click of the reset button (runs before the rerun): every default back, county brushing cleared."""
+    for key, value in DEFAULTS.items():
+        st.session_state[key] = copy(value)
+
+
+def sidebar_filters():
+    """The global filters under their contract keys. None, after a warning, when no type or no group is chosen."""
+    for key, value in DEFAULTS.items():
+        if key not in st.session_state:  # widgets get no value=, so callbacks and reset may set their state
+            st.session_state[key] = copy(value)
+    with st.sidebar:
+        st.header("מסננים")
+        st.caption("חלים על כל הגרפים בדף.")
+        years = st.slider(
+            "טווח שנים", C.FIRST_YEAR, C.LAST_YEAR, key="year_range",
+            help="השנים שמוצגות בכל הגרפים. גרף ההכרזות מציג תמיד את כל השנים 1953–2026 ומסמן את הטווח. "
+                 "אפשר גם לגרור מלבן על ציר הזמן בחלק המגמות. נתוני הכסף מתחילים ב-1999.")
+        covid = st.toggle(
+            "כולל הכרזות קורונה", key="include_covid",
+            help="167 הכרזות הקורונה (2020–2021) אחראיות ל-31% מכלל עלות השיקום. כברירת מחדל הן מוסתרות, "
+                 "כדי שלא יסתירו את שאר האסונות.")
+        types = st.multiselect(
+            "סוג הכרזה", C.DECL_TYPES, key="decl_types", format_func=C.DECL_LABELS.get,
+            placeholder="בחרו לפחות סוג אחד",
+            help="DR: אסון גדול, פותח את כל תוכניות הסיוע. EM: חירום, סיוע מוגבל (בעיקר פינוי פסולת ופעולות חירום). "
+                 "FM: סיוע בכיבוי שריפה, בלי כסף PA, ולכן אינו משנה את גרפי הכסף.")
+        groups = st.multiselect(
+            "סוג אסון", C.GROUP_ORDER, key="groups", format_func=C.GROUP_LABELS.get,
+            placeholder="בחרו לפחות סוג אחד",
+            help="סוגי האירוע של FEMA (incidentType) מקובצים לשמונה קבוצות. 'ביולוגי' הוא הקורונה בלבד, "
+                 "ולכן הוא ריק כשהקורונה מוסתרת.")
+        st.button("איפוס מסננים", key="reset_filters", on_click=reset_filters, use_container_width=True,
+                  help="חזרה לברירות המחדל (1999–2023, בלי קורונה, כל הסוגים) וניקוי סימון המחוזות והחיפוש.")
+        with st.expander("על הנתונים"):
+            st.markdown(ABOUT_DATA)
+    if not types or not groups:
+        st.warning("בחרו בסרגל הצד לפחות סוג הכרזה אחד וסוג אסון אחד כדי להציג את הגרפים.")
+        return None
+    return Filters(years=tuple(years), include_covid=covid,  # canonical order whatever the click order
+                   decl_types=tuple(d for d in C.DECL_TYPES if d in types),
+                   groups=tuple(g for g in C.GROUP_ORDER if g in groups))
+
+
+def _selection_text(f):
+    """The active filters in words, shown under the KPIs (the sidebar may be collapsed)."""
+    y0, y1 = f.years
+    return "הבחירה: " + " · ".join([
+        f"{y0}–{y1}" if y0 < y1 else str(y0),
+        "כל סוגי ההכרזות" if len(f.decl_types) == len(C.DECL_TYPES) else "הכרזות " + ", ".join(f.decl_types),
+        "כל סוגי האסון" if len(f.groups) == len(C.GROUP_ORDER) else ", ".join(C.GROUP_LABELS[g] for g in f.groups),
+        "כולל קורונה" if f.include_covid else "בלי קורונה"])
+
+
+def render_kpis(t, f):
+    """Four headline tiles for the selection, then the selection in words and its caveats."""
+    k = kpis(t, f)
+    star = " *" if k["includes_incomplete_years"] else ""
+    money = k["damage"] > 0
+    tiles = [
+        ("הכרזות", f"{k['n_declarations']:,}",
+         "הכרזות האסון בבחירה. כל הכרזה נספרת פעם אחת, גם אם כללה מחוזות רבים."),
+        ("נזק (עלות שיקום מוערכת)" + star, C.fmt_money(k["damage"]) if money else "—",
+         "סכום העלות המוערכת של פרויקטי השיקום (projectAmount), כולל פרויקטים ברמת Statewide."),
+        ("מימון פדרלי" + star, C.fmt_money(k["federal"]) if money else "—",
+         "הסכום שהממשל הפדרלי התחייב לשלם לפרויקטים (federalShareObligated)."),
+        ("שיעור המימון הפדרלי" + star, "—" if k["federal_share"] != k["federal_share"] else f"{k['federal_share']:.0%}",
+         "מימון פדרלי חלקי הנזק: איזה חלק מעלות השיקום מממן הממשל הפדרלי."),
+    ]
+    for col, (label, value, help_text) in zip(st.columns(4)[::-1], tiles):  # first tile on the right (RTL)
+        col.metric(label, value, help=help_text)
+    notes = [_selection_text(f)]
+    if f.years[0] < C.MONEY_FROM and money:  # without money the note below already names 1999
+        notes.append("הסכומים מתחילים ב-1999: לפני כן כמעט אין נתוני כסף.")
+    if k["includes_incomplete_years"]:
+        notes.append("\\* הטווח כולל שנים מ-2024 ואילך: המימון עבורן עדיין לא הושלם, ו-2026 היא שנה חלקית.")
+    if k["n_declarations"] and not money:
+        notes.append("אין נתוני מימון לבחירה הזו (להכרזות FM אין כסף PA, ונתוני הכסף מתחילים ב-1999).")
+    st.caption("  \n".join(notes))
+    if not k["n_declarations"]:
+        st.info("אין הכרזות שמתאימות לבחירה. נסו להרחיב את טווח השנים או את סוגי האסון.")
+
+
+def render_footer():
+    st.caption(
+        "מקורות: [Disaster Declarations Summaries v2](https://www.fema.gov/openfema-data-page/disaster-declarations-summaries-v2) "
+        "ו-[Public Assistance Funded Projects Details v2](https://www.fema.gov/openfema-data-page/public-assistance-funded-projects-details-v2) "
+        "מאתר OpenFEMA, נמשכו בנובמבר 2026. הסכומים בדולרים נומינליים.  \n"
+        "פרויקט בקורס ויזואליזציה של מידע, סמסטר א׳ תשפ״ז.")
+
+
+def main():
+    st.set_page_config(page_title="אסונות בארה״ב והתגובה הפדרלית", layout="wide",
+                       initial_sidebar_state="expanded")
+    st.markdown(C.RTL_CSS, unsafe_allow_html=True)
+    render_header()
+    f = sidebar_filters()
+    if f is not None:
+        with st.spinner("טוען נתונים…"):
+            t = load_tables()
+        render_kpis(t, f)
+        from dashboard.views import damage_types, geography, seasonality, trends
+        for view in (trends, damage_types, seasonality, geography):
+            st.divider()
+            try:
+                view.render(t, f)
+            except Exception as e:  # a failing section must not blank the ones below it; rerun/stop pass through
+                st.exception(e)
+    st.divider()
+    render_footer()
+
+
+if __name__ == "__main__":  # streamlit run executes this file as __main__
+    main()
