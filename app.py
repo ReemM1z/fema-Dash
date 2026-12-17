@@ -11,13 +11,13 @@ from dashboard import config as C
 from dashboard.data import Filters, kpis, load_tables
 
 # Session-state contract shared with the views: the sidebar filters and the county brushing.
-DEFAULTS = {"year_range": C.DEFAULT_YEARS, "include_covid": False, "decl_types": C.DECL_TYPES,
+DEFAULTS = {"year_range": C.DEFAULT_YEARS, "include_covid": False, "real_dollars": True, "decl_types": C.DECL_TYPES,
             "groups": C.GROUP_ORDER, "selected_fips": [], "county_search": None}
 
-ABOUT_DATA = """
+ABOUT_DATA = f"""
 - **כסף רק מ-1999.** לפני 1999 כמעט אין פרויקטים במאגר ה-PA, ולכן הנזק והמימון מוצגים מ-1999. מספר ההכרזות מוצג מ-1953.
 - **מ-2024 המימון חלקי.** האסונות האלה עדיין מקבלים התחייבויות, והסכומים שלהם יגדלו. 2026 היא שנה חלקית (הנתונים נמשכו בנובמבר 2026).
-- **דולרים נומינליים**, בלי תיקון לאינפלציה.
+- **אינפלציה.** כברירת מחדל הסכומים בדולרים של {C.CPI_BASE_YEAR}: כל שנה מוכפלת ביחס בין מדד המחירים לצרכן (CPI-U, ממוצע שנתי, הלשכה האמריקאית לסטטיסטיקה של העבודה) בשנת {C.CPI_BASE_YEAR} לבין המדד בשנת ההכרזה. המתג בסרגל הצד מחזיר לדולרים נומינליים. ל-2026 משמש ממוצע ינואר–נובמבר.
 - **Statewide:** 50.7% מעלות השיקום שייכים לפרויקטים ברמת המדינה כולה. הם נספרים במדינה ובסיכומים, אבל לא במפת המחוזות.
 - **קורונה** מוסתרת כברירת מחדל: 31% מכלל עלות השיקום, כולה בהכרזות של 2020.
 - **הכרזה** נספרת פעם אחת, גם אם כללה מחוזות רבים.
@@ -26,21 +26,13 @@ ABOUT_DATA = """
 
 def render_header():
     st.title("אסונות בארה״ב והתגובה הפדרלית, 1953–⁠2026")  # word joiner: never wrap inside the range
-    how, intro = st.columns([2, 3], gap="large")  # columns run left to right, so the intro sits on the right
-    intro.markdown(
+    st.markdown(
         "**השאלה המרכזית:** האם הזינוק במספר הכרזות האסון מאז 1953 משקף עלייה בנזק לתשתיות הציבוריות "
         "ובמימון הפדרלי, או שינוי במדיניות ההכרזה והמימון?\n\n"
         "הדף מחבר שני מאגרים של FEMA: כל הכרזות האסון מ-1953, ופרויקטי השיקום של תשתיות ציבוריות "
         "(כבישים, גשרים, מבני ציבור, מים וחשמל) שמומנו בתוכנית Public Assistance (PA) מ-1999. "
         "**נזק** הוא עלות השיקום המוערכת של הפרויקטים, ו**מימון פדרלי** הוא החלק שהממשל הפדרלי התחייב לשלם. "
-        "ארבעה חלקים עונים על השאלה: מגמות לאורך זמן, סוגי האסון שמאחורי קפיצות הנזק, עונתיות ופיזור גיאוגרפי.")
-    how.markdown(
-        "**איך משתמשים**\n\n"
-        "- המסננים בסרגל הצד חלים על כל הגרפים.\n"
-        "- גרירת מלבן על ציר הזמן בחלק המגמות בוחרת טווח שנים.\n"
-        "- סימון מחוזות (מלבן או לאסו) בגרף הפיזור של המחוזות מסמן אותם במפה.\n"
-        "- התיבה 'איתור מחוז' בחלק הגיאוגרפי מוצאת מחוז לפי שמו ופותחת את כרטיס המחוז.\n"
-        "- מעבר עם העכבר מציג ערכים מדויקים, ו'הצגה כטבלה' מתחת לכל גרף פותחת את הנתונים.")
+        "המסננים בסרגל הצד חלים על כל הגרפים, ומתחת לכל גרף אפשר לפתוח את הנתונים כטבלה.")
 
 
 def reset_filters():
@@ -61,6 +53,10 @@ def sidebar_filters():
             "טווח שנים", C.FIRST_YEAR, C.LAST_YEAR, key="year_range",
             help="השנים שמוצגות בכל הגרפים. גרף ההכרזות מציג תמיד את כל השנים 1953–2026 ומסמן את הטווח. "
                  "אפשר גם לגרור מלבן על ציר הזמן בחלק המגמות. נתוני הכסף מתחילים ב-1999.")
+        real = st.toggle(
+            f"דולרים של {C.CPI_BASE_YEAR} (מתואם אינפלציה)", key="real_dollars",
+            help=f"מתרגם כל סכום לדולרים של {C.CPI_BASE_YEAR} לפי מדד המחירים לצרכן (CPI-U) של שנת ההכרזה, "
+                 "כדי שעלייה בנזק לא תשקף רק עליית מחירים. כבוי: דולרים נומינליים. החלק הפדרלי לא משתנה.")
         covid = st.toggle(
             "כולל הכרזות קורונה", key="include_covid",
             help="167 הכרזות הקורונה (2020–2021) אחראיות ל-31% מכלל עלות השיקום. כברירת מחדל הן מוסתרות, "
@@ -76,13 +72,13 @@ def sidebar_filters():
             help="סוגי האירוע של FEMA (incidentType) מקובצים לשמונה קבוצות. 'ביולוגי' הוא הקורונה בלבד, "
                  "ולכן הוא ריק כשהקורונה מוסתרת.")
         st.button("איפוס מסננים", key="reset_filters", on_click=reset_filters, use_container_width=True,
-                  help="חזרה לברירות המחדל (1999–2023, בלי קורונה, כל הסוגים) וניקוי סימון המחוזות והחיפוש.")
+                  help="חזרה לברירות המחדל (1999–2023, דולרים מתואמים, בלי קורונה, כל הסוגים) וניקוי סימון המחוזות והחיפוש.")
         with st.expander("על הנתונים"):
             st.markdown(ABOUT_DATA)
     if not types or not groups:
         st.warning("בחרו בסרגל הצד לפחות סוג הכרזה אחד וסוג אסון אחד כדי להציג את הגרפים.")
         return None
-    return Filters(years=tuple(years), include_covid=covid,  # canonical order whatever the click order
+    return Filters(years=tuple(years), include_covid=covid, real_dollars=real,  # canonical order whatever the click order
                    decl_types=tuple(d for d in C.DECL_TYPES if d in types),
                    groups=tuple(g for g in C.GROUP_ORDER if g in groups))
 
@@ -94,7 +90,8 @@ def _selection_text(f):
         f"{y0}–{y1}" if y0 < y1 else str(y0),
         "כל סוגי ההכרזות" if len(f.decl_types) == len(C.DECL_TYPES) else "הכרזות " + ", ".join(f.decl_types),
         "כל סוגי האסון" if len(f.groups) == len(C.GROUP_ORDER) else ", ".join(C.GROUP_LABELS[g] for g in f.groups),
-        "כולל קורונה" if f.include_covid else "בלי קורונה"])
+        "כולל קורונה" if f.include_covid else "בלי קורונה",
+        f"דולרים של {C.CPI_BASE_YEAR}" if f.real_dollars else "דולרים נומינליים"])
 
 
 def render_kpis(t, f):
@@ -130,7 +127,7 @@ def render_footer():
     st.caption(
         "מקורות: [Disaster Declarations Summaries v2](https://www.fema.gov/openfema-data-page/disaster-declarations-summaries-v2) "
         "ו-[Public Assistance Funded Projects Details v2](https://www.fema.gov/openfema-data-page/public-assistance-funded-projects-details-v2) "
-        "מאתר OpenFEMA, נמשכו בנובמבר 2026. הסכומים בדולרים נומינליים.  \n"
+        "מאתר OpenFEMA, נמשכו בנובמבר 2026. מדד המחירים לצרכן: CPI-U, U.S. Bureau of Labor Statistics.  \n"
         "פרויקט בקורס ויזואליזציה של מידע, סמסטר א׳ תשפ״ז.")
 
 

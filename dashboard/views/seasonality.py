@@ -7,7 +7,7 @@ import streamlit as st
 from plotly.subplots import make_subplots
 
 from dashboard.config import (AXIS, DAMAGE_COLOR, FUNDING_INCOMPLETE_FROM, GROUP_LABELS, GROUP_ORDER, INK, INK_2,
-                              MONEY_FROM, MONTHS_HE, PARTIAL_YEAR, SEQUENTIAL_BLUE, SURFACE, base_layout, fmt_money,
+                              MONEY_FROM, MONTHS_HE, PARTIAL_YEAR, SEQUENTIAL_HEAT, SURFACE, base_layout, fmt_money,
                               style_axes)
 from dashboard.data import monthly_damage, monthly_declaration_share
 
@@ -24,12 +24,11 @@ EXPLANATION = """
 נפוץ יותר באותו חודש, והאחוז מופיע רק בחודש השיא של כל סוג. למטה, כל עמודה מראה כמה אחוזים מהנזק בשנים
 הנבחרות נגרמו באסונות שהתחילו באותו חודש.
 
-**שאלות.** T4: באילו חודשים מרוכז כל סוג אסון, ובמה הדפוסים שונים זה מזה? T5: באילו חודשים נגרם רוב הנזק,
+**שאלות.** באילו חודשים מרוכז כל סוג אסון, ובמה הדפוסים שונים זה מזה? באילו חודשים נגרם רוב הנזק,
 ואיזה חלק ממנו מרוכז בהם?
 
 **איך לקרוא.** החודש הוא חודש תחילת האירוע. ציר החודשים מעגלי: דצמבר צמוד לינואר, ולכן עונת החורף מופיעה בשני
-קצותיו. כל עמודת נזק עומדת בדיוק מתחת לאותו חודש במפת החום. מעבר עם העכבר על תא או עמודה מציג ערכים מדויקים,
-והמסננים בסרגל הצד (שנים, קורונה, סוג הכרזה, סוג אסון) מעדכנים את שני החלקים מיד.
+קצותיו. כל עמודת נזק עומדת בדיוק מתחת לאותו חודש במפת החום. מעבר עם העכבר על תא או עמודה מציג ערכים מדויקים.
 """
 
 
@@ -57,7 +56,7 @@ def seasonality_figure(ms, md=None):
                         vertical_spacing=GAP_PX / paper)   # = GAP_PX in pixels with 2 rows
     fig.add_trace(go.Heatmap(
         x=MONTHS_HE, y=[rtl(GROUP_LABELS[g]) for g in groups], z=share.to_numpy(),
-        zmin=0, zmax=zmax, colorscale=SEQUENTIAL_BLUE, xgap=2, ygap=2,
+        zmin=0, zmax=zmax, colorscale=SEQUENTIAL_HEAT, xgap=2, ygap=2,
         text=peaks.to_numpy(), texttemplate="%{text}", textfont=dict(size=12),
         customdata=np.dstack([count.to_numpy(), np.repeat(total[:, None], 12, axis=1)]),
         hovertemplate=rtl("<b>%{y}</b><br>חודש: %{x}<br>חלק מההכרזות של הסוג: %{z:.1%}"

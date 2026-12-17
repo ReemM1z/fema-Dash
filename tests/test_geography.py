@@ -64,9 +64,6 @@ def test_scatter_callbacks_write_selected_fips(monkeypatch):
     assert fake["selected_fips"] == [ORLEANS, LOS_ANGELES]
     G._clear_selection()
     assert fake["selected_fips"] == []
-    fake["county_search_scatter"] = ORLEANS            # the search box beside the scatter writes through
-    G._on_scatter_search()
-    assert fake["county_search"] == ORLEANS
 
 
 def test_map_federal(default, geo, labels):
@@ -191,3 +188,17 @@ def test_render(kw, state):
         assert not at.button(key="geo_clear_selection").disabled
     if state.get("county_search") == SAN_JUAN:
         assert "מחוץ להטלה של המפה" in notes
+
+
+def test_scatter_points_small_and_translucent(default):
+    cs, median, _ = default
+    pts = G.scatter_figure(cs, median).data[1]
+    assert pts.marker.size == G.SCATTER_SIZE <= 6 and pts.marker.opacity == G.SCATTER_OPACITY == 0.6
+
+
+def test_map_is_base_plus_highlights(default, geo, labels):
+    cs, median, _ = default
+    base = G.map_base_figure(cs, median, geo, G.MEASURE_FEDERAL, labels)
+    full = G.map_figure(cs, median, geo, G.MEASURE_FEDERAL, labels, selected=[ORLEANS], searched=ORLEANS)
+    assert [tr.name for tr in base.data] == ["no-data", "data", "states"]
+    assert [tr.name for tr in full.data] == ["no-data", "data", "states", "selected", "searched", "search-ring"]

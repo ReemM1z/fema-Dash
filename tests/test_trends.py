@@ -90,9 +90,9 @@ def test_timeline_without_money(t):
 def test_scatter_default(t):
     _, money, years = inputs(t)
     fig = T.share_scatter_figure(money, years)
-    path, outside, inside, *keys = fig.data
-    m = money[money.damage > 0]
-    assert path.mode == "lines" and path.line.color == config.CONTEXT_COLOR and list(path.x) == m.damage.tolist()
+    outside, inside, *keys = fig.data
+    assert outside.mode == inside.mode == "markers"                          # points only: no connecting line
+    assert not [tr for tr in fig.data if tr.mode == "lines" and tr.x != (None,)]   # only the legend key is a line
     assert list(inside.marker.color) == list(range(1999, 2024))
     assert (inside.marker.cmin, inside.marker.cmax) == (config.MONEY_FROM, config.LAST_YEAR)   # a year keeps its color
     assert inside.marker.colorbar.title.text == "שנה" and inside.marker.colorscale[-1][1] == config._BLUE_STEPS[-1]
@@ -108,8 +108,8 @@ def test_scatter_default(t):
 def test_scatter_range_without_money(t):
     _, money, _ = inputs(t)
     fig = T.share_scatter_figure(money, (1960, 1980))
-    assert len(fig.data[2].x) == 0 and not fig.layout.annotations             # nothing coloured, nothing labelled
-    assert len(fig.data[1].x) == money.damage.gt(0).sum()                     # every money year stays as context
+    assert len(fig.data[1].x) == 0 and not fig.layout.annotations             # nothing coloured, nothing labelled
+    assert len(fig.data[0].x) == money.damage.gt(0).sum()                     # every money year stays as context
 
 
 def test_log_ticks():
@@ -164,3 +164,18 @@ def test_render_single_year_text():
     at = AppTest.from_string(SCRIPT.format(root=str(config.ROOT), kw=dict(years=(1970, 1970)))).run(timeout=180)
     assert not at.exception
     assert "(1970)" in at.caption[0].value and "(1970)" in at.info[0].value      # not "1970–1970"
+
+
+def test_index_mode(t):
+    """Index mode: each series = 100 at the mean of the base years, one log axis, incomplete years cut."""
+    decl, money, years = inputs(t)
+    s = T.index_series(decl, money)
+    b0, b1 = config.INDEX_BASE_YEARS
+    assert s.damage_index.notna().any() and s[s.year >= config.FUNDING_INCOMPLETE_FROM].damage_index.isna().all()
+    assert s[s.year == config.LAST_YEAR].total_index.isna().all()                 # 2026 is partial
+    raw = s.damage.where(s.year.between(b0, b1)).mean()
+    smooth = s.damage.rolling(config.INDEX_SMOOTH, center=True, min_periods=1).mean()
+    assert (smooth / raw * 100)[s.year == 2010].iloc[0] == pytest.approx(s.loc[s.year == 2010, "damage_index"].iloc[0])
+    fig = T.index_figure(decl, money, years)
+    assert fig.layout.yaxis.type == "log" and len(fig.data) == 3 and all(tr.mode == "lines" for tr in fig.data)
+    assert fig.layout.dragmode == "select"                                          # the brush still sets the years
