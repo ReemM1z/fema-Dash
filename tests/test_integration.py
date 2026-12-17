@@ -68,11 +68,7 @@ def test_user_session():
     at.selectbox(key="county_search").set_value(SAN_JUAN_PR)
     run(at, "San Juan PR")
     assert "כרטיס מחוז: San Juan, PR" in texts(at) and "מחוץ להטלה של המפה" in texts(at)
-    assert at.selectbox(key="county_search_scatter").value == SAN_JUAN_PR     # the scatter's box mirrors the map's
-    at.selectbox(key="county_search_scatter").set_value(HARRIS_TX)            # ... and writes back through it
-    run(at, "search beside the scatter")
-    assert at.session_state["county_search"] == HARRIS_TX and at.selectbox(key="county_search").value == HARRIS_TX
-    assert "כרטיס מחוז: Harris, TX" in texts(at)
+    assert len(at.selectbox) == 1                                              # one county search box on the page
 
     at.session_state["selected_fips"] = [HARRIS_TX, "22071", "12086"]   # what the scatter callback stores
     run(at, "brushed")
@@ -84,7 +80,7 @@ def test_user_session():
     at.button(key="reset_filters").click()
     run(at, "reset again")
     assert at.session_state["county_search"] is None and at.radio(key="map_measure").value == geography.MEASURE_RATIO
-    assert at.selectbox(key="county_search_scatter").value is None
+    assert at.selectbox(key="county_search").value is None
 
 
 def test_brushing_callbacks_drive_the_page(monkeypatch):

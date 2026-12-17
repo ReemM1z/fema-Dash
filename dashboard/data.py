@@ -3,14 +3,18 @@
 Tables come from src/prepare_data.py (data/processed/*.csv). Money is in USD: damage = sum of
 projectAmount (estimated rebuild cost), federal = sum of federalShareObligated. Every aggregation
 applies the sidebar dims (apply_dims) and, unless its docstring says otherwise, the selected years.
+With Filters.real_dollars, apply_dims also converts money to CPI_BASE_YEAR dollars by declaration year
+(CPI-U annual averages, data/processed/cpi_annual.csv). Ratios (federal share, funding ratio) are unchanged
+within a year, since both sides are scaled by the same factor.
 """
 import json
 from dataclasses import dataclass
+from functools import lru_cache
 
 import pandas as pd
 import streamlit as st
 
-from dashboard.config import (DATA_DIR, DECL_TYPES, DEFAULT_YEARS, FIRST_YEAR, FUNDING_INCOMPLETE_FROM,
+from dashboard.config import (CPI_BASE_YEAR, DATA_DIR, DECL_TYPES, DEFAULT_YEARS, FIRST_YEAR, FUNDING_INCOMPLETE_FROM,
                               GEOJSON_PATH, GROUP_ORDER, LAST_YEAR, MIN_DAMAGE_FOR_RATIO, MONEY_FROM,
                               PARTIAL_YEAR, RATIO_RANGE)
 
@@ -23,11 +27,13 @@ class Filters:
     include_covid: bool = False
     decl_types: tuple = tuple(DECL_TYPES)
     groups: tuple = tuple(GROUP_ORDER)
+    real_dollars: bool = False   # the app turns this on by default; the dataclass default keeps raw sums
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_resource(show_spinner=False)
 def load_tables():
-    """Every CSV in data/processed, keyed by file stem. True/False columns load as bool."""
+    """Every CSV in data/processed, keyed by file stem. True/False columns load as bool. Loaded once per process
+    and shared (cache_resource: no copy per rerun), so nothing may modify these frames in place."""
     return {p.stem: pd.read_csv(p, dtype={"fips": str, "stateFips": str}) for p in sorted(DATA_DIR.glob("*.csv"))}
 
 
@@ -43,12 +49,33 @@ def load_counties_geojson():
         for ft in gj["features"]]}
 
 
+@lru_cache(maxsize=1)
+def cpi_factors():
+    """year -> CPI[CPI_BASE_YEAR] / CPI[year] for every year FIRST_YEAR..LAST_YEAR. Years before the CPI table
+    (no PA money there) take its first factor."""
+    cpi = pd.read_csv(DATA_DIR / "cpi_annual.csv").set_index("year").cpi
+    factor = cpi.loc[CPI_BASE_YEAR] / cpi
+    return factor.reindex(range(FIRST_YEAR, LAST_YEAR + 1)).bfill().ffill()
+
+
+# Aggregations are cached per Filters (+ fips). Their first argument is named _t so Streamlit does not hash the
+# tables: the app always passes the one load_tables() result. st.cache_data hands back a copy, so callers may
+# modify what they get. Outside a Streamlit run (tests) the cache lives in memory and behaves the same.
+cached = st.cache_data(show_spinner=False, max_entries=64)
+
+
 def apply_dims(df, f):
-    """Keep the selected declaration types and disaster groups; drop COVID unless included."""
+    """Keep the selected declaration types and disaster groups; drop COVID unless included. With
+    f.real_dollars, damage and federal become CPI_BASE_YEAR dollars (by the row's year)."""
     keep = df.declarationType.isin(f.decl_types) & df.disasterGroup.isin(f.groups)
     if not f.include_covid:
         keep &= ~df.isCovid
-    return df[keep]
+    out = df[keep]
+    money = [c for c in ("damage", "federal") if c in out.columns]
+    if f.real_dollars and money and "year" in out.columns:
+        factor = out.year.map(cpi_factors()).to_numpy()
+        out = out.assign(**{c: out[c].to_numpy() * factor for c in money})
+    return out
 
 
 def _in_years(df, f, first=FIRST_YEAR):
@@ -64,47 +91,52 @@ def _funding_ratio(damage, federal):
     return ratio.where((damage >= MIN_DAMAGE_FOR_RATIO) & ratio.between(*RATIO_RANGE))
 
 
-def yearly_declarations(t, f):
+@cached
+def yearly_declarations(_t, f):
     """Declarations per year by type, every year FIRST_YEAR..LAST_YEAR. Overview: ignores f.years."""
     idx = pd.MultiIndex.from_product([range(FIRST_YEAR, LAST_YEAR + 1), DECL_TYPES],
                                      names=["year", "declarationType"])
-    out = (apply_dims(t["decl_yearly"], f).groupby(["year", "declarationType"]).nDeclarations.sum()
+    out = (apply_dims(_t["decl_yearly"], f).groupby(["year", "declarationType"]).nDeclarations.sum()
            .reindex(idx, fill_value=0).unstack()[DECL_TYPES])
     out["total"] = out.sum(axis=1)
     return out.rename_axis(columns=None).reset_index()
 
 
-def yearly_money(t, f):
+@cached
+def yearly_money(_t, f):
     """Damage, federal and federal share per year, MONEY_FROM..LAST_YEAR. Overview: ignores f.years."""
     years = pd.RangeIndex(MONEY_FROM, LAST_YEAR + 1, name="year")
-    out = apply_dims(t["pa_yearly"], f).groupby("year")[["damage", "federal"]].sum().reindex(years, fill_value=0.0)
+    out = apply_dims(_t["pa_yearly"], f).groupby("year")[["damage", "federal"]].sum().reindex(years, fill_value=0.0)
     out["federalShare"] = out.federal / out.damage.where(out.damage > 0)
     out["incomplete"] = out.index >= FUNDING_INCOMPLETE_FROM
     out["partial"] = out.index == PARTIAL_YEAR
     return out.reset_index()
 
 
-def damage_by_year_group(t, f):
+@cached
+def damage_by_year_group(_t, f):
     """Long year x disasterGroup money for the selected years from MONEY_FROM on; every year x every
     group present (GROUP_ORDER = stack order), zeros filled."""
-    d = _in_years(apply_dims(t["pa_yearly"], f), f, MONEY_FROM)
+    d = _in_years(apply_dims(_t["pa_yearly"], f), f, MONEY_FROM)
     idx = pd.MultiIndex.from_product([range(max(f.years[0], MONEY_FROM), f.years[1] + 1), _present_groups(d)],
                                      names=["year", "disasterGroup"])
     return d.groupby(["year", "disasterGroup"])[["damage", "federal"]].sum().reindex(idx, fill_value=0.0).reset_index()
 
 
-def monthly_declaration_share(t, f):
+@cached
+def monthly_declaration_share(_t, f):
     """Per group, the share of its declarations whose incident began in each month (sums to 1 per group)."""
-    d = _in_years(apply_dims(t["declarations"], f), f)
+    d = _in_years(apply_dims(_t["declarations"], f), f)
     idx = pd.MultiIndex.from_product([_present_groups(d), range(1, 13)], names=["disasterGroup", "month"])
     out = d.groupby(["disasterGroup", "month"]).size().reindex(idx, fill_value=0).rename("nDeclarations").reset_index()
     out["share"] = out.nDeclarations / out.groupby("disasterGroup").nDeclarations.transform("sum")
     return out
 
 
-def monthly_damage(t, f):
+@cached
+def monthly_damage(_t, f):
     """Damage by incident-begin month (12 rows); share = month / total of the selection (0 if empty)."""
-    d = _in_years(apply_dims(t["pa_year_month"], f), f)
+    d = _in_years(apply_dims(_t["pa_year_month"], f), f)
     out = d.groupby("month").damage.sum().reindex(range(1, 13), fill_value=0.0).rename_axis("month").reset_index()
     total = out.damage.sum()
     out["share"] = out.damage / total if total else 0.0
@@ -120,24 +152,26 @@ def _county_names(t):
     return lk.assign(countyName=lk.countyName.where(~city, lk.countyName + " city").fillna(lk.fips))
 
 
-def county_stats(t, f):
+@cached
+def county_stats(_t, f):
     """One row per county with declarations or county-level money in the filter.
     attrs["median"] = median fundingRatio of these counties; ratioVsMedian = fundingRatio - median."""
-    out = _in_years(apply_dims(t["county_year"], f), f).groupby("fips")[["damage", "federal", "nDeclarations"]].sum()
+    out = _in_years(apply_dims(_t["county_year"], f), f).groupby("fips")[["damage", "federal", "nDeclarations"]].sum()
     out["fundingRatio"] = _funding_ratio(out.damage, out.federal)
     median = out.fundingRatio.median()
     out["ratioVsMedian"] = out.fundingRatio - median
-    cd = _in_years(apply_dims(t["county_disaster"], f), f)
+    cd = _in_years(apply_dims(_t["county_disaster"], f), f)
     top = (cd.loc[cd.groupby("fips").damage.idxmax()].set_index("fips")[["declarationTitle", "year", "disasterGroup"]]
            .set_axis(["topDisasterTitle", "topDisasterYear", "topDisasterGroup"], axis=1))
-    out = _county_names(t).join(out, on="fips", how="inner").join(top, on="fips").reset_index(drop=True)
+    out = _county_names(_t).join(out, on="fips", how="inner").join(top, on="fips").reset_index(drop=True)
     out.attrs["median"] = median
     return out
 
 
-def state_stats(t, f):
+@cached
+def state_stats(_t, f):
     """Per state, all PA money including Statewide and no-county projects; sorted by federal, descending."""
-    s = _in_years(apply_dims(t["state_year"], f), f)
+    s = _in_years(apply_dims(_t["state_year"], f), f)
     levels = (s.groupby(["state", "geoLevel"]).damage.sum().unstack(fill_value=0.0)
               .reindex(columns=GEO_LEVELS, fill_value=0.0).add_prefix("damage_"))
     out = s.groupby("state")[["damage", "federal"]].sum().join(levels)
@@ -145,26 +179,29 @@ def state_stats(t, f):
     return out.reset_index().sort_values("federal", ascending=False, ignore_index=True)
 
 
-def county_top_disasters(t, f, fips, n=3):
+@cached
+def county_top_disasters(_t, f, fips, n=3):
     """The n declarations with the largest damage in one county within the filter."""
-    d = _in_years(apply_dims(t["county_disaster"], f), f)
+    d = _in_years(apply_dims(_t["county_disaster"], f), f)
     out = d[d.fips == fips].nlargest(n, "damage")
     out = out.assign(federalShare=out.federal / out.damage.where(out.damage > 0))
     return out[["disasterNumber", "declarationTitle", "year", "disasterGroup", "declarationType",
                 "damage", "federal", "federalShare"]].reset_index(drop=True)
 
 
-def county_options(t):
+@cached
+def county_options(_t):
     """Search list for the county box: fips + "County Name, ST", sorted by label (case-insensitive)."""
-    lk = _county_names(t)
+    lk = _county_names(_t)
     return (lk.assign(label=lk.countyName + ", " + lk.state)[["fips", "label"]]
             .sort_values("label", key=lambda s: s.str.lower(), ignore_index=True))
 
 
-def kpis(t, f):
+@cached
+def kpis(_t, f):
     """Headline numbers for the selected years and dims (unique declarations; money incl. all geo levels)."""
-    n = _in_years(apply_dims(t["declarations"], f), f).disasterNumber.nunique()
-    m = _in_years(apply_dims(t["pa_year_month"], f), f)
+    n = _in_years(apply_dims(_t["declarations"], f), f).disasterNumber.nunique()
+    m = _in_years(apply_dims(_t["pa_year_month"], f), f)
     damage, federal = float(m.damage.sum()), float(m.federal.sum())
     return dict(n_declarations=int(n), damage=damage, federal=federal,
                 federal_share=federal / damage if damage > 0 else float("nan"),

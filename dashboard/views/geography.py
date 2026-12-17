@@ -23,6 +23,7 @@ RATIO_LIMIT = 0.3        # symmetric colour domain of ratioVsMedian (+-30 points
 NEAR_MEDIAN = 0.1        # scatter points this close to the median are near-white: they get a gray ring
 TOP_STATES = 15
 CHART_HEIGHT = 440
+SCATTER_SIZE, SCATTER_OPACITY = 6, 0.6   # ~2,400 counties: smaller, translucent points show the dense core
 TRANSPARENT = [[0, "rgba(0,0,0,0)"], [1, "rgba(0,0,0,0)"]]
 LABEL_BG = "rgba(255,255,255,0.85)"   # SURFACE, translucent: labels stay legible over the points
 OFF_MAP = {"PR", "VI", "GU", "AS", "MP", "FM", "MH", "PW"}   # outside Plotly's albers-usa projection
@@ -52,16 +53,15 @@ HOVER = "<b>%{customdata[1]}</b><br>" + "<br>".join(_rtl(s) for s in [
     "הכרזות: %{customdata[5]}", "האסון העיקרי: %{customdata[6]}"]) + "<extra></extra>"
 
 INTRO = ("החלק הזה מראה לאן הגיע המימון הפדרלי לשיקום תשתיות ציבוריות {years}. הוא עונה על שתי שאלות: איפה "
-         "התרכז הכסף (T6), ואילו מחוזות קיבלו חלק פדרלי גבוה או נמוך מהרגיל ביחס לנזק שלהם, ובגלל איזה אסון (T7).")
-EXPLAIN_MAP = ("המתג מעל המפה בוחר מה היא צובעת: סכום המימון הפדרלי בכל מחוז (T6), או יחס המימון שלו לעומת החציון "
-               "של כל המחוזות (T7). העמודות מדרגות את המדינות לפי כל המימון שקיבלו. רחפו מעל מחוז או עמודה כדי "
-               "לראות ערכים, וחפשו מחוז לפי שם כדי לסמן אותו במפה ולפתוח כרטיס עם האסונות שמסבירים את המימון שלו.")
+         "התרכז הכסף, ואילו מחוזות קיבלו חלק פדרלי גבוה או נמוך מהרגיל ביחס לנזק שלהם, ובגלל איזה אסון.")
+EXPLAIN_MAP = ("המתג מעל המפה בוחר מה היא צובעת: סכום המימון הפדרלי בכל מחוז, או יחס המימון שלו לעומת החציון "
+               "של כל המחוזות. העמודות מדרגות את המדינות לפי כל המימון שקיבלו. חיפוש מחוז לפי שם מסמן אותו במפה "
+               "ובגרף הפיזור, ופותח כרטיס עם האסונות שמסבירים את המימון שלו.")
 EXPLAIN_SCATTER = ("כל נקודה היא מחוז. ציר X: הנזק המשוער במחוז (סקאלה לוגריתמית). ציר Y: יחס המימון שלו פחות "
                    "החציון ({median}), בנקודות אחוז, כך שהקו המקווקו הוא החציון. נקודה מעל הקו קיבלה חלק פדרלי גדול "
                    "מהרגיל, ונקודה מתחתיו חלק קטן מהרגיל. הצבעים כמו במפת יחס המימון, והריחוף מציג את האסון העיקרי "
-                   "של המחוז (T7). **לסימון מחוזות** גררו מלבן על הגרף, או בחרו לאסו בסרגל הכלים שמעליו: המחוזות "
-                   "יקבלו מסגרת כהה במפה ויופיעו בטבלה מתחת לגרף. **לאיתור מחוז מסוים** חפשו אותו בשם בתיבה שמעל "
-                   "הגרף: הוא יסומן בטבעת כאן ובמפה, וכרטיס המחוז ייפתח.")
+                   "של המחוז. **לסימון מחוזות** גררו מלבן על הגרף, או בחרו לאסו בסרגל הכלים שמעליו: המחוזות "
+                   "יקבלו מסגרת כהה במפה ויופיעו בטבלה מתחת לגרף.")
 
 
 # ---------- formatting ----------
@@ -136,9 +136,14 @@ def _center(feature):
 
 
 def map_figure(cs, median, geojson, measure, labels, selected=(), searched=None):
-    """County choropleth. Every polygon is drawn once: counties without a value for the measure go to a
-    neutral base trace, the rest to the data trace; state borders, then outlines for the brushed and the
-    searched counties, sit on top."""
+    """County choropleth = map_base_figure + add_map_highlights (outlines for the brushed and searched counties)."""
+    return add_map_highlights(map_base_figure(cs, median, geojson, measure, labels), geojson, selected, searched)
+
+
+def map_base_figure(cs, median, geojson, measure, labels):
+    """County choropleth without highlights. Every polygon is drawn once: counties without a value for the measure
+    go to a neutral base trace, the rest to the data trace; state borders sit on top. This is the expensive part
+    (~3,200 polygons), so render() caches it per filter and measure."""
     by_id = {ft["id"]: ft for ft in geojson["features"]}
     m = pd.DataFrame({"fips": list(by_id)}).merge(with_labels(cs), on="fips", how="left")
     m["label"] = m.label.fillna(m.fips.map(labels)).fillna(m.fips)
@@ -180,6 +185,16 @@ def map_figure(cs, median, geojson, measure, labels, selected=(), searched=None)
     fig.add_trace(go.Choropleth(       # state borders for orientation (Plotly's built-in state shapes)
         locationmode="USA-states", locations=states, z=np.zeros(len(states)), colorscale=TRANSPARENT,
         showscale=False, marker_line=dict(color=SURFACE, width=1), hoverinfo="skip", name="states"))
+    fig.update_layout(**base_layout(height=CHART_HEIGHT, margin=dict(l=0, r=0, t=0, b=0)),
+                      hoverlabel_align="right",
+                      geo=dict(scope="usa", projection_type="albers usa", resolution=50, bgcolor=SURFACE,
+                               showlakes=True, lakecolor=SURFACE, showland=False, showframe=False))
+    return fig
+
+
+def add_map_highlights(fig, geojson, selected=(), searched=None):
+    """Adds outlines for the brushed and the searched counties (and a ring on the searched one) to a base map."""
+    by_id = {ft["id"]: ft for ft in geojson["features"]}
     for name, ids, width in [("selected", list(selected), 1.5), ("searched", [searched] if searched else [], 2.5)]:
         ids = [i for i in ids if i in by_id]
         if ids:
@@ -192,11 +207,19 @@ def map_figure(cs, median, geojson, measure, labels, selected=(), searched=None)
         fig.add_trace(go.Scattergeo(
             lon=[lon, lon], lat=[lat, lat], mode="markers", hoverinfo="skip", showlegend=False, name="search-ring",
             marker=dict(size=[24, 20], symbol="circle-open", color=[SURFACE, INK], line=dict(width=[5, 2.5]))))
-    fig.update_layout(**base_layout(height=CHART_HEIGHT, margin=dict(l=0, r=0, t=0, b=0)),
-                      hoverlabel_align="right",
-                      geo=dict(scope="usa", projection_type="albers usa", resolution=50, bgcolor=SURFACE,
-                               showlakes=True, lakecolor=SURFACE, showland=False, showframe=False))
     return fig
+
+
+@st.cache_data(show_spinner=False, max_entries=16)
+def _cached_base_map(f, measure, _cs, _median, _labels):
+    """The base choropleth per (filters, measure). _cs/_median/_labels follow from f, so they are not hashed."""
+    return map_base_figure(_cs, _median, D.load_counties_geojson(), measure, _labels)
+
+
+def _cached_map(f, measure, selected, searched, cs, median, labels):
+    """Cached base map (a fresh copy per call) plus this run's highlights."""
+    return add_map_highlights(_cached_base_map(f, measure, cs, median, labels), D.load_counties_geojson(),
+                              selected, searched)
 
 
 def state_bars_figure(ss, n=TOP_STATES):
@@ -234,10 +257,12 @@ def scatter_figure(cs, median, selected=(), searched=None):
         hoverinfo="skip", showlegend=False, name="median"))
     fig.add_trace(go.Scatter(
         x=d.damage, y=d.ratioVsMedian, mode="markers", customdata=_customdata(d), hovertemplate=HOVER,
-        marker=dict(size=8, color=d.ratioVsMedian, colorscale=DIVERGING_RED_BLUE, cmin=-RATIO_LIMIT,
+        marker=dict(size=SCATTER_SIZE, opacity=SCATTER_OPACITY, color=d.ratioVsMedian, colorscale=DIVERGING_RED_BLUE,
+                    cmin=-RATIO_LIMIT,
                     cmax=RATIO_LIMIT, line=dict(color=np.where(d.ratioVsMedian.abs() < NEAR_MEDIAN,
                                                                CONTEXT_COLOR, SURFACE), width=1)),
-        selectedpoints=picked or None, unselected=dict(marker=dict(opacity=0.15)), showlegend=False,
+        selectedpoints=picked or None, selected=dict(marker=dict(opacity=1)),
+        unselected=dict(marker=dict(opacity=0.12)), showlegend=False,
         name="counties"))
     label = dict(showarrow=False, bgcolor=LABEL_BG, borderpad=1)
     for _, r in d[d.fips != searched].nlargest(3, "damage").iterrows():   # direct labels: the largest damage
@@ -248,7 +273,7 @@ def scatter_figure(cs, median, selected=(), searched=None):
         r = row.iloc[0]
         fig.add_trace(go.Scatter(
             x=row.damage, y=row.ratioVsMedian, mode="markers", customdata=row[["fips"]].to_numpy(),
-            marker=dict(size=16, symbol="circle-open", color=INK, line=dict(width=2.5)),
+            marker=dict(size=13, symbol="circle-open", color=INK, line=dict(width=2.5)),
             hoverinfo="skip", showlegend=False, name="search"))
         right_half = math.log10(r.damage) > (x0 + x1) / 2
         fig.add_annotation(x=math.log10(r.damage), y=r.ratioVsMedian, text=f"<b>{r.label}</b>", yshift=16,
@@ -325,11 +350,6 @@ def _clear_selection():
     st.session_state["selected_fips"] = []
 
 
-def _on_scatter_search():
-    """The search box beside the scatter writes through to the map's box, the single source of truth."""
-    st.session_state["county_search"] = st.session_state["county_search_scatter"]
-
-
 # ---------- section ----------
 
 def _no_money_reason(f):
@@ -366,7 +386,7 @@ def _county_card(t, f, cs, fips, label, median):
         st.markdown(f"האסון שגרם לרוב הנזק במחוז: **{a.declarationTitle}** ({a.year}). {share}")
         st.dataframe(top_disasters_table(top, r.damage), hide_index=True, use_container_width=True)
         st.caption(f"האסונות עם הנזק הגבוה ביותר במחוז. השוו את החלק הפדרלי שלהם לחציון ({_pct(median)}) כדי "
-                   "לזהות איזה אסון מסביר את החריגה (T7).")
+                   "לזהות איזה אסון מסביר את החריגה.")
     if r.state in OFF_MAP:
         st.caption("המחוז נמצא מחוץ להטלה של המפה (פוארטו ריקו או טריטוריה), ולכן אינו מסומן בה.")
     elif r.fundingRatio != r.fundingRatio:
@@ -402,7 +422,7 @@ def render(t: dict, f: D.Filters) -> None:
         ratio = measure == MEASURE_RATIO
         st.markdown(f"**יחס המימון במחוז לעומת החציון ({_pct(median)})**" if ratio else "**מימון פדרלי לפי מחוז**")
         if (cs.ratioVsMedian.notna() if ratio else cs.federal > 0).any():
-            st.plotly_chart(map_figure(cs, median, D.load_counties_geojson(), measure, labels, selected, searched),
+            st.plotly_chart(_cached_map(f, measure, tuple(selected), searched, cs, median, labels),
                             use_container_width=True, theme=None, config={"scrollZoom": False})
         else:
             st.info(_md("אין מחוזות עם יחס מימון מחושב בסינון הנוכחי (נדרש נזק של $1M לפחות).") if ratio
@@ -410,8 +430,7 @@ def render(t: dict, f: D.Filters) -> None:
         if ratio:
             st.caption(_md(f"יחס מימון = מימון פדרלי חלקי הנזק המשוער במחוז. כחול: חלק פדרלי גבוה מהחציון "
                            f"({_pct(median)}), אדום: נמוך ממנו, כמעט לבן: קרוב לחציון. אפור בהיר עם קווי מתאר אפורים: "
-                           "היחס לא חושב, כי הנזק קטן מ-$1M או שהיחס מחוץ לטווח 25%–100%. החציון מחושב מחדש לכל "
-                           "סינון."))
+                           "היחס לא חושב, כי הנזק קטן מ-$1M או שהיחס מחוץ לטווח 25%–100%."))
         else:
             st.caption("כל מחוז צבוע לפי סכום המימון הפדרלי שקיבל. הסקאלה לוגריתמית: כל סימון בסרגל הצבע גדול פי 10 "
                        "מקודמו. אפור בהיר: אין מימון ברמת מחוז.")
@@ -431,20 +450,14 @@ def render(t: dict, f: D.Filters) -> None:
                    "ה-Statewide.")
         with st.expander("הצגה כטבלה"):
             st.dataframe(state_table(ss[ss.federal != 0]), hide_index=True, use_container_width=True)
+    if searched:   # one search box (above the map); its card sits right under the map row
+        _county_card(t, f, cs, searched, labels.get(searched, searched), median)
 
     st.subheader("נזק מול יחס מימון: אילו מחוזות חורגים מהחציון?")
     st.markdown(EXPLAIN_SCATTER.format(median=_pct(median)))
     n_ratio = int(cs.ratioVsMedian.notna().sum())
     st.caption(_md(f"מוצגים {n_ratio:,} מתוך {len(cs):,} המחוזות בסינון: רק מחוזות עם נזק של $1M לפחות ויחס מימון "
                    "בין 25% ל-100%. החציון מחושב מחדש לכל סינון."))
-    # a second box mirrors the map's search; set before the widget exists in this run, so Streamlit allows it
-    st.session_state["county_search_scatter"] = searched
-    st.columns([3, 2])[1].selectbox(            # RTL: the box sits on the right, where reading starts
-        "איתור מחוז", opts.fips.tolist(), index=None, key="county_search_scatter", on_change=_on_scatter_search,
-        format_func=lambda x: labels.get(x, x), placeholder="חיפוש מחוז לפי שם...",
-        help="אותו חיפוש כמו מעל המפה: המחוז מסומן בטבעת בגרף ובמפה, וכרטיס המחוז נפתח מתחת.")
-    if searched:   # the card answers T7, so it sits with the scatter, right under both search paths' result
-        _county_card(t, f, cs, searched, labels.get(searched, searched), median)
     if n_ratio:
         st.plotly_chart(scatter_figure(cs, median, selected, searched), use_container_width=True, theme=None,
                         key="county_scatter", on_select=_on_scatter_select, selection_mode=("box", "lasso"))

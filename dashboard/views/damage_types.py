@@ -8,7 +8,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from dashboard.config import (FUNDING_INCOMPLETE_FROM, GROUP_COLORS, GROUP_LABELS, GROUP_ORDER, INK, INK_2,
+from dashboard.config import (CPI_BASE_YEAR, FUNDING_INCOMPLETE_FROM, GROUP_COLORS, GROUP_LABELS, GROUP_ORDER, INK, INK_2,
                               MONEY_FROM, PARTIAL_YEAR, SURFACE, base_layout, fmt_money, style_axes)
 from dashboard.data import damage_by_year_group
 
@@ -23,7 +23,7 @@ EXPLANATION = """
 **מה רואים.** כל עמודה היא הנזק המוערך של שנה אחת: עלות השיקום של תשתיות ציבוריות שנפגעו באסונות שהוכרזו
 באותה שנה. העמודה מחולקת לפי סוג האסון, וההוריקנים תמיד בבסיס.
 
-**השאלה (T2).** באילו שנים הנזק קפץ, ואיזה סוג אסון אחראי לכל קפיצה? עמודה גבוהה היא שנת קפיצה, והקטע הגדול בה
+**השאלה.** באילו שנים הנזק קפץ, ואיזה סוג אסון אחראי לכל קפיצה? עמודה גבוהה היא שנת קפיצה, והקטע הגדול בה
 מראה מי אחראי לה. השנים עם הנזק הגבוה ביותר מסומנות בסכום הכולל ובסוג האסון המוביל.
 
 **איך לקרוא.** העבירו את העכבר מעל קטע כדי לראות את הסכום ואת חלקו בנזק של אותה שנה. לחיצה על סוג אסון במקרא
@@ -84,12 +84,12 @@ def peak_labels(df, n=3, plot_px=PLOT_PX):
     return pd.DataFrame([k[:5] for k in kept], columns=cols)
 
 
-def damage_figure(df, percent=False):
+def damage_figure(df, percent=False, unit=""):
     """Stacked bars of damage per year by disaster group (GROUP_ORDER from the baseline); percent=True stacks each
     year's shares to 100%. Years from FUNDING_INCOMPLETE_FROM on are tinted; peak years get direct labels."""
     df = with_shares(df)
     years = sorted(df.year.unique())
-    scale, unit = (1e9, "B") if df.total.max() >= 1e9 else (1e6, "M")
+    scale, unit_suffix = (1e9, "B") if df.total.max() >= 1e9 else (1e6, "M")
     note = df.year.map(year_note)
     df = df.assign(damage_txt=df.damage.map(fmt_money), share_txt=df.share.map(pct),
                    total_txt=df.total.map(fmt_money), note=np.where(note != "", "<br>" + note, ""))
@@ -130,7 +130,8 @@ def damage_figure(df, percent=False):
     if percent:
         fig.update_yaxes(tickformat=".0%", title="אחוז מהנזק השנתי")
     else:
-        fig.update_yaxes(tickprefix="$", ticksuffix=unit, tickformat=",.1~f", title="נזק מוערך (עלות שיקום)")
+        fig.update_yaxes(tickprefix="$", ticksuffix=unit_suffix, tickformat=",.1~f",
+                         title="נזק מוערך (עלות שיקום)" + (f", {unit}" if unit else ""))
     fig.update_xaxes(dtick=1 if len(years) <= 15 else 2, showgrid=False, title="שנת ההכרזה")
     return fig
 
@@ -167,7 +168,8 @@ def render(t, f):
     if notes:
         st.caption("  \n".join(notes))
     percent = st.radio("הצגת הנזק", MODES, horizontal=True, key="damage_mode") == MODES[1]
-    st.plotly_chart(damage_figure(df, percent), use_container_width=True, theme=None, key="damage_chart")
+    unit = f"דולרים של {CPI_BASE_YEAR}" if f.real_dollars else "דולרים נומינליים"
+    st.plotly_chart(damage_figure(df, percent, unit), use_container_width=True, theme=None, key="damage_chart")
     if df[(df.year == 2001) & (df.disasterGroup == "Fire")].damage.sum() > 1e9:  # DR-1391-NY, filed as Fire
         st.caption("הנזק משריפות ב-2001 הוא כמעט כולו מתקפת 11 בספטמבר בניו יורק, ש-FEMA רשמה כאסון מסוג Fire "
                    "(Fires and Explosions).")
