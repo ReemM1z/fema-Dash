@@ -159,3 +159,15 @@ def test_geojson_covers_county_damage(t):
     ft = gj["features"][0]
     x, y = ft["geometry"]["coordinates"][0][0]
     assert ft["properties"] == {} and (round(x, 3), round(y, 3)) == (x, y)
+
+
+def test_real_dollars(t):
+    """CPI factors: 1 in the base year, > 1 before it; money scales per year, ratios within a year do not."""
+    fac = D.cpi_factors()
+    assert fac[config.CPI_BASE_YEAR] == pytest.approx(1) and fac[1999] > 1.8 and fac.notna().all()
+    nom, real = D.yearly_money(t, Filters()), D.yearly_money(t, Filters(real_dollars=True))
+    y = real.year.isin(range(1999, 2024))
+    assert (real.damage[y] / nom.damage[y]).tolist() == pytest.approx(fac[real.year[y]].tolist())
+    assert real.federalShare[y].tolist() == pytest.approx(nom.federalShare[y].tolist())
+    assert D.kpis(t, Filters(real_dollars=True))["damage"] > D.kpis(t, Filters())["damage"]
+    assert D.yearly_declarations(t, Filters(real_dollars=True)).equals(D.yearly_declarations(t, Filters()))

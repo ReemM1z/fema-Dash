@@ -50,7 +50,8 @@ def test_default_figure(t):
     assert fig.layout.xaxis.matches == "x2"                             # each column sits above its bar
     z = pd.DataFrame(heat.z)
     assert z.sum(axis=1).tolist() == pytest.approx([1] * len(groups))   # row-normalised
-    assert [list(c) for c in heat.colorscale] == [list(c) for c in config.SEQUENTIAL_BLUE]
+    assert [list(c) for c in heat.colorscale] == [list(c) for c in config.SEQUENTIAL_HEAT]
+    assert heat.colorscale[0][1] == "#f7fbff"                                  # 0% reads as empty (near-white)
     assert heat.zmin == 0 and heat.zmax == pytest.approx(z.to_numpy().max()) and heat.colorbar.ticktext is None
     assert bars.marker.color == config.DAMAGE_COLOR
     assert bars.y.tolist() == pytest.approx(md.share.tolist())

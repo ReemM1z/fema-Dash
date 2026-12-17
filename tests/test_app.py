@@ -48,22 +48,25 @@ def kpi_note(at):
     return value
 
 
+APP_DEFAULT = Filters(real_dollars=True)   # the app shows real (CPI-adjusted) dollars by default
+
+
 def test_defaults_and_kpis(at):
-    assert at.session_state["_filters"] == Filters()
+    assert at.session_state["_filters"] == APP_DEFAULT
     assert at.slider(key="year_range").value == C.DEFAULT_YEARS
-    assert at.toggle(key="include_covid").value is False
+    assert at.toggle(key="include_covid").value is False and at.toggle(key="real_dollars").value is True
     assert at.multiselect(key="decl_types").value == C.DECL_TYPES
     assert at.multiselect(key="groups").value == C.GROUP_ORDER
     assert at.session_state["selected_fips"] == [] and at.session_state["county_search"] is None
     assert at.title[0].value.startswith("אסונות")
-    k = D.kpis(D.load_tables(), Filters())
+    k = D.kpis(D.load_tables(), APP_DEFAULT)
     assert len(at.metric) == 4 and all(m.help for m in at.metric)
     assert metric(at, "הכרזות") == f"{k['n_declarations']:,}"
     assert metric(at, "נזק") == C.fmt_money(k["damage"])
     assert metric(at, "מימון פדרלי") == C.fmt_money(k["federal"])
     assert metric(at, "שיעור") == f"{k['federal_share']:.0%}"
     assert not any(m.label.endswith("*") for m in at.metric)  # 1999-2023 has no incomplete years
-    assert "1999–2023" in kpi_note(at) and "בלי קורונה" in kpi_note(at)
+    assert "1999–2023" in kpi_note(at) and "בלי קורונה" in kpi_note(at) and f"דולרים של {C.CPI_BASE_YEAR}" in kpi_note(at)
 
 
 def test_covid_toggle_adds_declarations(at):
@@ -112,13 +115,14 @@ def test_empty_groups_warns_and_skips_kpis(at):
 def test_reset_restores_defaults_and_clears_brushing(at):
     at.slider(key="year_range").set_value((1960, 1970))
     at.toggle(key="include_covid").set_value(True)
+    at.toggle(key="real_dollars").set_value(False)
     at.multiselect(key="decl_types").set_value(["FM"])
     at.multiselect(key="groups").set_value([]).run()
     at.session_state["selected_fips"] = ["22071"]
     at.session_state["county_search"] = "22071"
     at.button(key="reset_filters").click().run()
     assert not at.exception
-    assert at.session_state["_filters"] == Filters()
+    assert at.session_state["_filters"] == APP_DEFAULT
     assert at.slider(key="year_range").value == C.DEFAULT_YEARS
     assert at.multiselect(key="groups").value == C.GROUP_ORDER
     assert at.session_state["selected_fips"] == [] and at.session_state["county_search"] is None

@@ -18,6 +18,9 @@ MIN_DAMAGE_FOR_RATIO = 1_000_000  # county funding ratio omitted below $1M damag
 RATIO_RANGE = (0.25, 1.0)         # ... or when the ratio falls outside this range
 FIRST_YEAR, LAST_YEAR = 1953, 2026
 DEFAULT_YEARS = (1999, 2023)      # default filter = reliable money years
+CPI_BASE_YEAR = 2025              # real dollars = dollars of this year (CPI-U annual average, data/processed/cpi_annual.csv)
+INDEX_BASE_YEARS = (1999, 2003)   # index mode of the timeline: mean of these years = 100
+INDEX_SMOOTH = 3                  # ... and a centred rolling mean over this many years
 
 # Disaster groups: fixed order = stack order (largest group at the baseline) = palette slot order.
 GROUP_ORDER = ["Hurricane/Tropical", "Severe Storm", "Flood", "Winter",
@@ -34,7 +37,10 @@ GROUP_LABELS = {
 }
 
 DECL_TYPES = ["DR", "EM", "FM"]
-DECL_COLORS = {"DR": "#008a17", "EM": "#6a4ce2", "FM": "#ec4647"}   # validated all-pairs
+# Declaration types get their own muted family (brown / lavender-gray / tan), outside the disaster-group hues:
+# no hue means both a declaration type and a disaster group, and DR/FM are no longer a red-green pair.
+# Pairwise CIELAB distance >= 44 under normal vision, deuteranopia and protanopia (simulated, Machado 2009).
+DECL_COLORS = {"DR": "#5b4636", "EM": "#9a8fbf", "FM": "#c9a66b"}
 DECL_LABELS = {"DR": "אסון גדול (DR)", "EM": "חירום (EM)", "FM": "סיוע בכיבוי שריפה (FM)"}
 
 # One meaning, one color, across the whole dashboard. The categorical hues belong to the disaster groups,
@@ -44,11 +50,14 @@ DAMAGE_COLOR = "#8c8c8c"      # estimated rebuild cost ("damage"): mid gray, 3.4
 FEDERAL_COLOR = "#191919"     # federal funding: primary ink
 SERIES_COLOR = "#257de0"      # any single-series chart
 CONTEXT_COLOR = "#c2c2c2"     # data outside the selected range / de-emphasised
-SELECTION_FILL = "rgba(37,125,224,0.08)"   # shaded selected-year band
+SELECTION_FILL = "rgba(25,25,25,0.06)"     # shaded selected-year band: neutral, blue is a data colour
 
 _BLUE_STEPS = ["#cce3fd", "#b6d5f8", "#9dc8f7", "#84b9f3", "#6aabf1", "#519ced", "#338ced",
                "#257de0", "#2370cd", "#1b64be", "#1757ac", "#0f4a96", "#0e3d7e"]
 SEQUENTIAL_BLUE = [[i / (len(_BLUE_STEPS) - 1), c] for i, c in enumerate(_BLUE_STEPS)]
+# Heatmap scale: starts at near-white so a 0% cell reads as empty, then the same blue ramp.
+_HEAT_STEPS = ["#f7fbff"] + _BLUE_STEPS
+SEQUENTIAL_HEAT = [[i / (len(_HEAT_STEPS) - 1), c] for i, c in enumerate(_HEAT_STEPS)]
 # Diverging: red = below the median, gray = the median, blue = above (equal steps per arm).
 DIVERGING_RED_BLUE = [[0.0, "#b3262a"], [0.25, "#ec8a8a"], [0.5, "#efefef"],
                       [0.75, "#84b9f3"], [1.0, "#1757ac"]]
