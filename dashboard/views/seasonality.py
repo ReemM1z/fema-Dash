@@ -7,7 +7,7 @@ import streamlit as st
 from plotly.subplots import make_subplots
 
 from dashboard.config import (AXIS, DAMAGE_COLOR, FUNDING_INCOMPLETE_FROM, GROUP_LABELS, GROUP_ORDER, INK, INK_2,
-                              MONEY_FROM, MONTHS_HE, PARTIAL_YEAR, SEQUENTIAL_HEAT, SURFACE, base_layout, fmt_money,
+                              MONEY_FROM, MONTHS_HE, PARTIAL_YEAR, SEQUENTIAL_HEAT, SURFACE, base_layout, finding, fmt_money,
                               style_axes)
 from dashboard.data import monthly_damage, monthly_declaration_share
 
@@ -104,6 +104,7 @@ def damage_summary(md, years):
 
 def render(t, f):
     st.header("מתי בשנה פוגע כל סוג אסון, ומתי נגרם הנזק?", anchor="seasonality")
+    st.markdown(finding("seasonality"))
     st.markdown(EXPLANATION)
     ms = monthly_declaration_share(t, f)
     if ms.empty:

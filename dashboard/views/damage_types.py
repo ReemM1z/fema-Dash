@@ -9,7 +9,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from dashboard.config import (CPI_BASE_YEAR, FUNDING_INCOMPLETE_FROM, GROUP_COLORS, GROUP_LABELS, GROUP_ORDER, INK, INK_2,
-                              MONEY_FROM, PARTIAL_YEAR, SURFACE, base_layout, fmt_money, style_axes)
+                              MONEY_FROM, PARTIAL_YEAR, SURFACE, base_layout, finding, fmt_money, style_axes)
 from dashboard.data import damage_by_year_group
 
 MODES = ["סכום ($)", "אחוז מהנזק השנתי"]
@@ -148,6 +148,7 @@ def damage_table(df, percent=False):
 
 def render(t, f):
     st.header("אילו סוגי אסון אחראים לקפיצות בנזק?", anchor="damage-types")
+    st.markdown(finding("damage_types"))
     st.markdown(EXPLANATION)
     df = damage_by_year_group(t, f)
     if df.empty or df.damage.sum() <= 0:
