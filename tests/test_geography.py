@@ -77,11 +77,12 @@ def test_map_federal(default, geo, labels):
     assert set(data.locations) == ids & set(fed[fed > 0].index)
     assert np.allclose(data.z, np.log10(fed[list(data.locations)]))
     assert [list(c) for c in data.colorscale] == [list(c) for c in C.SEQUENTIAL_BLUE]
-    assert base.colorscale[0][1] == C.NO_DATA and base.marker.line.color == C.SURFACE
+    assert base.colorscale[0][1] == C.NO_DATA and base.marker.line.color == data.marker.line.color
     assert {"$1M", "$1B"} <= set(data.colorbar.ticktext) and all(s.startswith("$") for s in data.colorbar.ticktext)
-    assert states.locationmode == "USA-states" and states.hoverinfo == "skip"
+    assert states.mode == "lines" and states.hoverinfo == "skip"
     assert all(tr.hovertemplate.endswith("<extra></extra>") for tr in (base, data))
-    assert fig.layout.geo.scope == "usa"
+    assert fig.layout[G.MAP].style == "white-bg"
+    assert {tr.type for tr in fig.data} == {f"choropleth{G.MAP}", f"scatter{G.MAP}"}      # WebGL, not SVG geo
     assert data.marker.line.width <= 0.3 and not any(ft["properties"] for ft in data.geojson["features"])
 
 
@@ -89,7 +90,7 @@ def test_map_ratio_outlines_brushed_and_searched(default, geo, labels):
     cs, median, _ = default
     fig = G.map_figure(cs, median, geo, G.MEASURE_RATIO, labels, selected=[ORLEANS, LOS_ANGELES], searched=ORLEANS)
     tr = {x.name: x for x in fig.data}
-    assert list(tr) == ["no-data", "data", "states", "selected", "searched", "search-ring"]
+    assert list(tr) == ["no-data", "data", "states", "selected", "searched", "search-halo", "search-ring"]
     ratio = cs.set_index("fips").ratioVsMedian.dropna()
     assert set(tr["data"].locations) == set(ratio.index) & {ft["id"] for ft in geo["features"]}
     assert (tr["data"].zmin, tr["data"].zmax, tr["data"].zmid) == (-G.RATIO_LIMIT, G.RATIO_LIMIT, 0)
@@ -201,17 +202,40 @@ def test_map_is_base_plus_highlights(default, geo, labels):
     base = G.map_base_figure(cs, median, geo, G.MEASURE_FEDERAL, labels)
     full = G.map_figure(cs, median, geo, G.MEASURE_FEDERAL, labels, selected=[ORLEANS], searched=ORLEANS)
     assert [tr.name for tr in base.data] == ["no-data", "data", "states"]
-    assert [tr.name for tr in full.data] == ["no-data", "data", "states", "selected", "searched", "search-ring"]
+    assert [tr.name for tr in full.data] == ["no-data", "data", "states", "selected", "searched", "search-halo",
+                                            "search-ring"]
 
 
 def test_focus_state(default, geo, labels):
     """Every state on the map gets a centre inside its bounding box and a zoom that fits its size."""
-    scale = {}
+    zoom = {}
     for state in set(G.STATE_NAMES) - G.OFF_MAP:
-        g = G.focus_state(G.go.Figure(), geo, labels, state).layout.geo
-        assert -180 < g.center.lon < -66 and 18 < g.center.lat < 72, state
-        scale[state] = g.projection.scale
-    assert min(scale.values()) >= 1 and scale["NH"] > 5 > scale["TX"]
+        m = G.focus_state(G.go.Figure(), geo, labels, state).layout[G.MAP]
+        lo, hi = G._bbox([ft for ft in geo["features"] if labels.get(ft["id"], "").endswith(f", {state}")])
+        assert lo[0] < m.center.lon < hi[0] and lo[1] < m.center.lat < hi[1], state
+        zoom[state] = m.zoom
+    assert min(zoom.values()) >= G.US_ZOOM and zoom["NH"] > G.US_ZOOM + 2 > zoom["TX"]
+
+
+def test_albers_projection(geo):
+    """The projected map is centred, fits US_SIZE, keeps area ratios, and has Alaska and Hawaii bottom left."""
+    lo, hi = G._bbox(geo["features"])
+    assert np.all(hi - lo <= G.US_SIZE) and np.all(np.abs(lo + hi) / 2 < 2)
+    by_state = lambda code: G._bbox([ft for ft in geo["features"] if ft["id"][:2] == code])
+    ak, hawaii, maine, wa = map(by_state, ["02", "15", "23", "53"])
+    assert ak[1][0] < hawaii[1][0] < 0 and ak[1][1] < 0 and hawaii[1][1] < 0
+    assert maine[0][0] > 15 and wa[1][0] < -10 and wa[0][1] > 5
+
+    def area(code):
+        rings = [np.array(r) for ft in geo["features"] if ft["id"][:2] == code for r in D.county_rings(ft)]
+        return sum(abs(np.sum(r[:-1, 0] * r[1:, 1] - r[1:, 0] * r[:-1, 1])) / 2 for r in rings)
+    assert abs(area("08") / area("56") - 103642 / 97093) < 0.03        # Colorado / Wyoming, sq. miles of land
+
+
+def test_state_borders(geo):
+    lon, lat = D.state_borders(geo)
+    assert len(lon) == len(lat) and [v is None for v in lon] == [v is None for v in lat]
+    assert 9000 < len(lon) < 20000
 
 
 def test_county_search_moves_the_map(monkeypatch, labels):

@@ -11,6 +11,7 @@ import json
 from dataclasses import dataclass
 from functools import lru_cache
 
+import numpy as np
 import pandas as pd
 import streamlit as st
 
@@ -37,16 +38,63 @@ def load_tables():
     return {p.stem: pd.read_csv(p, dtype={"fips": str, "stateFips": str}) for p in sorted(DATA_DIR.glob("*.csv"))}
 
 
+def _albers_usa(lon, lat, state):
+    """d3's "albers usa" (equal area; Alaska at 0.35 scale and Hawaii moved under the Southwest), returned as
+    made-up lon/lat around (0, 0): a Mercator tile map draws them back as the Albers picture."""
+    (p0, p1), rotate, center, scale, shift = {
+        "02": ((55, 65), 154, (-2, 58.5), 0.35, (-0.307, -0.201)),
+        "15": ((8, 18), 157, (-3, 19.9), 1, (-0.205, -0.212)),
+    }.get(state, ((29.5, 45.5), 96, (-0.6, 38.7), 1, (0, 0)))
+    s0 = np.sin(np.radians(p0))
+    n = (s0 + np.sin(np.radians(p1))) / 2
+    c = 1 + s0 * (2 * n - s0)
+
+    def conic(lam, phi):
+        r = np.sqrt(c - 2 * n * np.sin(np.radians(phi))) / n
+        return r * np.sin(n * np.radians(lam)), -r * np.cos(n * np.radians(lam))
+
+    x, y = conic((lon + rotate + 180) % 360 - 180, lat)      # the Aleutians cross the date line
+    x0, y0 = conic(*center)
+    x, y = (x - x0) * scale + shift[0], (y - y0) * scale + shift[1]
+    return 60 * x, np.degrees(np.arctan(np.sinh(np.radians(60 * y))))
+
+
 @st.cache_resource(show_spinner=False)
 def load_counties_geojson():
-    """County polygons keyed by 5-digit FIPS in "id"; properties dropped, coordinates rounded (~100 m)."""
-    def rnd(c):
-        return [round(v, 3) for v in c] if isinstance(c[0], (int, float)) else [rnd(x) for x in c]
+    """County polygons keyed by 5-digit FIPS in "id", projected by _albers_usa and rounded (~100 m); properties
+    dropped. Puerto Rico is outside the projection, so it is left out."""
+    def project(c, state):
+        if not isinstance(c[0][0], (int, float)):
+            return [project(x, state) for x in c]
+        return np.column_stack(_albers_usa(*np.array(c, dtype=float).T, state)).round(3).tolist()
     gj = json.loads(GEOJSON_PATH.read_text(encoding="utf-8"))
     return {"type": "FeatureCollection", "features": [
         {"type": "Feature", "id": ft["id"], "properties": {},
-         "geometry": {"type": ft["geometry"]["type"], "coordinates": rnd(ft["geometry"]["coordinates"])}}
-        for ft in gj["features"]]}
+         "geometry": {"type": ft["geometry"]["type"],
+                      "coordinates": project(ft["geometry"]["coordinates"], ft["id"][:2])}}
+        for ft in gj["features"] if ft["id"][:2] != "72"]}
+
+
+def county_rings(feature):
+    """Every ring (list of [lon, lat]) of a county polygon."""
+    g = feature["geometry"]
+    return [r for p in ([g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"]) for r in p]
+
+
+def state_borders(geojson):
+    """(lon, lat) of the lines between states, None between segments: county edges shared by two states."""
+    edges = [(ft["id"][:2], [(frozenset((tuple(a), tuple(b))), a, b) for a, b in zip(r, r[1:])])
+             for ft in geojson["features"] for r in county_rings(ft)]
+    owners = {}
+    for state, ring in edges:
+        for key, _, _ in ring:
+            owners.setdefault(key, set()).add(state)
+    line = []
+    for state, ring in edges:
+        for key, a, b in ring:
+            if len(owners[key]) > 1 and state == min(owners[key]):       # draw each shared edge once
+                line += [b] if line and line[-1] == a else [[None, None], a, b]
+    return [p[0] for p in line], [p[1] for p in line]
 
 
 @lru_cache(maxsize=1)
