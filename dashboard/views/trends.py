@@ -230,15 +230,16 @@ def index_figure(decl, money, years):
     ends = []   # (log10 y at the line end, x, label, color) for the direct labels
     for col, label, color, dash in INDEX_SERIES:
         d = df[df[f"{col}_index"].notna()]
-        if d.empty:
+        y = d[f"{col}_index"].where(lambda v: v > 0)   # a log axis has no zero: those years are gaps in the line
+        if y.isna().all():
             continue
         raw = [f"{v:,.0f}" for v in d[col]] if col == "total" else [fmt_money(v) for v in d[col]]
-        fig.add_scatter(x=d.year, y=d[f"{col}_index"], mode="lines", name=label, showlegend=False,
+        fig.add_scatter(x=d.year, y=y, mode="lines", name=label, showlegend=False,
                         line=dict(color=color, width=2.5, dash=dash),
                         customdata=np.column_stack([raw]),
                         hovertemplate=f"%{{y:.0f}}  מדד {label}  (%{{customdata[0]}})<extra></extra>")
-        end = d.iloc[-1]
-        ends.append([math.log10(end[f"{col}_index"]), end.year, label, color])
+        end = y.last_valid_index()
+        ends.append([math.log10(y[end]), d.year[end], label, color])
     ends.sort()
     for i in range(1, len(ends)):   # labels whose line ends sit close together are pushed apart (log units)
         ends[i][0] = max(ends[i][0], ends[i - 1][0] + LABEL_GAP_LOG)
@@ -332,6 +333,10 @@ def render(t: dict, f: Filters) -> None:
     unit = f"דולרים של {C.CPI_BASE_YEAR}" if f.real_dollars else "דולרים נומינליים"
     if indexed:
         st.caption(EXPLAIN_INDEX)
+        idx = index_series(decl, money)
+        missing = [label for col, label, *_ in INDEX_SERIES if not idx[f"{col}_index"].gt(0).any()]
+        if missing:
+            st.info(f"אין מדד לסדרות האלה, כי אין להן נתונים בשנות הבסיס: {', '.join(missing)}.")
     else:
         st.caption(f"הטווח הנבחר ({span}) מוצלל באפור. אסונות מ-{FUNDING_INCOMPLETE_FROM} ואילך עדיין מקבלים מימון, "
                    f"ולכן הם מוצגים בהיר, ו-{PARTIAL_YEAR} היא שנה חלקית.")

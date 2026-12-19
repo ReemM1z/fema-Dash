@@ -179,3 +179,12 @@ def test_index_mode(t):
     fig = T.index_figure(decl, money, years)
     assert fig.layout.yaxis.type == "log" and len(fig.data) == 3 and all(tr.mode == "lines" for tr in fig.data)
     assert fig.layout.dragmode == "select"                                          # the brush still sets the years
+
+
+@pytest.mark.parametrize("group", config.GROUP_ORDER)
+def test_index_mode_rare_groups(t, group):
+    """Years with no damage are gaps on the log axis, and a series without a base is dropped: never an error."""
+    for decl_types in (tuple(config.DECL_TYPES), ("EM",)):
+        args = inputs(t, groups=(group,), decl_types=decl_types, include_covid=True, real_dollars=True)
+        fig = T.index_figure(*args)
+        assert all(not v <= 0 for tr in fig.data for v in tr.y)
