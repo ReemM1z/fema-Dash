@@ -323,6 +323,7 @@ def _on_timeline_select():
 
 def render(t: dict, f: Filters) -> None:
     st.header("מגמות לאורך זמן: האם ההכרזות עולות יחד עם הנזק והמימון?", anchor="trends")
+    st.markdown(C.finding("trends"))
     st.markdown("מספר הכרזות האסון בשנה זינק מאז שנות ה-50. החלק הזה בודק אם גם הנזק לתשתיות הציבוריות והמימון "
                 "הפדרלי גדלו באותו קצב, או שהעלייה משקפת שינוי במדיניות ההכרזה והמימון.")
     decl, money = yearly_declarations(t, f), yearly_money(t, f)

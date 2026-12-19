@@ -153,12 +153,12 @@ def render_footer():
 
 
 def render_links(pages):
-    """The opening page's jump list: the question each page answers, under a link to it."""
+    """The opening page's jump list: the question each page answers and its finding, under a link to it."""
     st.subheader("ארבע שאלות, ארבעה עמודים")
-    for col, page, (_, _, question) in zip(st.columns(4)[::-1], pages, PAGES):  # first page on the right (RTL)
+    for col, page, (name, _, question) in zip(st.columns(4)[::-1], pages, PAGES):  # first page on the right (RTL)
         with col.container(border=True):
             st.page_link(page)
-            st.markdown(question)
+            st.markdown(f"**{question}**\n\n{C.FINDINGS[name]}")
 
 
 def main():
@@ -168,6 +168,10 @@ def main():
 
     def home():
         render_header()
+        st.subheader("התשובה בקצרה")
+        st.markdown(C.ANSWER)
+        st.caption(f"הסכומים והממצאים שבכרטיסים הם ל-1999–2023, בדולרים של {C.CPI_BASE_YEAR} ובלי קורונה. הם קבועים ולא משתנים "
+                   "עם המסננים.")
         if f is not None:
             render_kpis(t, f)
         render_links(view_pages)
