@@ -155,6 +155,8 @@ def test_geojson_covers_county_damage(t):
     gj = D.load_counties_geojson()
     ids = {ft["id"] for ft in gj["features"]}
     cs = D.county_stats(t, ALL)
+    assert not any(i.startswith("72") for i in ids)             # Puerto Rico is outside the projection
+    cs = cs[cs.state != "PR"]
     assert cs.loc[cs.fips.isin(ids), "damage"].sum() / cs.damage.sum() >= 0.999
     ft = gj["features"][0]
     x, y = ft["geometry"]["coordinates"][0][0]
