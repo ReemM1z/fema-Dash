@@ -16,7 +16,7 @@ import streamlit as st
 from dashboard import data as D
 from dashboard.config import (CONTEXT_COLOR, DIVERGING_RED_BLUE, FEDERAL_COLOR, FUNDING_INCOMPLETE_FROM,
                               GROUP_LABELS, INK, INK_2, MIN_DAMAGE_FOR_RATIO, MONEY_FROM, NO_DATA, RATIO_RANGE,
-                              SEQUENTIAL_BLUE, SURFACE, base_layout, fmt_money, style_axes)
+                              SEQUENTIAL_BLUE, SURFACE, base_layout, finding, fmt_money, style_axes)
 
 MEASURE_FEDERAL, MEASURE_RATIO = "מימון פדרלי ($)", "יחס מימון ביחס לחציון"
 RATIO_LIMIT = 0.3        # symmetric colour domain of ratioVsMedian (+-30 points); rarer extremes saturate
@@ -430,6 +430,7 @@ def render(t: dict, f: D.Filters) -> None:
     ss = D.state_stats(t, f)
 
     st.header("לאן הולך הכסף הפדרלי, ואילו מחוזות מקבלים יותר או פחות מהמקובל ביחס לנזק?", anchor="geography")
+    st.markdown(finding("geography"))
     st.markdown(INTRO.format(years=_years(f)))
     if not (cs.federal > 0).any() and not (ss.federal > 0).any():
         st.info("אין נתוני מימון להצגה. " + _no_money_reason(f))

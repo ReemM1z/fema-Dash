@@ -103,6 +103,32 @@ def fmt_money(x):
     return f"${x / 1e3:,.0f}K"
 
 
+# What the default selection shows (1999-2023, real dollars, no COVID). Fixed text that ignores the filters;
+# tests/test_findings.py recomputes every number. "\\$" because Streamlit markdown reads $...$ as LaTeX.
+ANSWER = (
+    "**מאז 1999 ההכרזות והנזק לא עלו יחד.** מספר ההכרזות יציב, כ-120 בשנה, אבל הנזק בשנה טיפוסית (חציון) גדל "
+    "בערך פי 3: מ-\\$2.7B בשנים 1999–2007 ל-\\$8.8B בשנים 2016–2023. גם החלק הפדרלי עלה: ב-2011 וב-2022 הנזק היה "
+    "דומה (כ-\\$8.1B), אבל הממשל מימן 68% ממנו ב-2011 ו-89% ב-2022. זה מתאים לשינוי במדיניות המימון, אבל לא מוכיח "
+    "אותו.\n\n"
+    "**מה אי אפשר לדעת מהנתונים:** הזינוק בהכרזות, מ-14 בשנה בממוצע (1953–1962) ל-66 (1989–1998) ול-124 "
+    "(1999–2007), קרה ברובו לפני שיש נתוני כסף מלאים. לכן אי אפשר לקבוע אם הוא נבע מנזק גדול יותר או ממדיניות ההכרזה.")
+FINDINGS = {
+    "trends": "מספר ההכרזות יציב מאז 1999, אבל הנזק בשנה טיפוסית גדל בערך פי 3. החלק הפדרלי היה 84%–89% "
+              "בשנים 2020–2023, לעומת 73% בשנים 1999–2007.",
+    "damage_types": "הוריקנים וסערות טרופיות אחראים ל-73% מהנזק. שלוש שנות שיא, 2005, 2012 ו-2017, מרכזות 60% "
+                    "ממנו, ובכל אחת מהן לפחות 96% מהנזק הוא מהוריקנים.",
+    "seasonality": "81% מהנזק נגרם באסונות שהתחילו באוגוסט–אוקטובר, עונת ההוריקנים. הכרזות החורף מרוכזות "
+                   "בדצמבר–פברואר (81%), והשיטפונות מגיעים לשיא באפריל (18%).",
+    "geography": "פוארטו ריקו, לואיזיאנה וניו יורק קיבלו יחד 50% מהמימון הפדרלי. מתוך 2,557 מחוזות עם יחס מימון "
+                 "מחושב, 543 חורגים מהחציון (73%) ביותר מ-10 נקודות אחוז.",
+}
+
+
+def finding(view):
+    """The finding of one view module as markdown, with the selection it holds for."""
+    return f"**מה מצאנו** (1999–2023, בלי קורונה, בלי קשר למסננים): {FINDINGS[view]}"
+
+
 # Injected once by app.py. Hebrew text runs right-to-left; Plotly charts, dataframes and the slider track stay
 # LTR (an inherited rtl flips SVG text anchors). Multiselect chips are gray so that blue keeps its data meaning.
 RTL_CSS = f"""<style>
