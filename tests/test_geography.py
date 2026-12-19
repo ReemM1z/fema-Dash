@@ -202,3 +202,26 @@ def test_map_is_base_plus_highlights(default, geo, labels):
     full = G.map_figure(cs, median, geo, G.MEASURE_FEDERAL, labels, selected=[ORLEANS], searched=ORLEANS)
     assert [tr.name for tr in base.data] == ["no-data", "data", "states"]
     assert [tr.name for tr in full.data] == ["no-data", "data", "states", "selected", "searched", "search-ring"]
+
+
+def test_focus_state(default, geo, labels):
+    """Every state on the map gets a centre inside its bounding box and a zoom that fits its size."""
+    scale = {}
+    for state in set(G.STATE_NAMES) - G.OFF_MAP:
+        g = G.focus_state(G.go.Figure(), geo, labels, state).layout.geo
+        assert -180 < g.center.lon < -66 and 18 < g.center.lat < 72, state
+        scale[state] = g.projection.scale
+    assert min(scale.values()) >= 1 and scale["NH"] > 5 > scale["TX"]
+
+
+def test_county_search_moves_the_map(monkeypatch, labels):
+    fake = {"county_search": ORLEANS, "map_state": None}
+    monkeypatch.setattr(G.st, "session_state", fake)
+    G._on_county_search(labels)
+    assert fake["map_state"] == "LA"
+    fake["county_search"] = None                       # clearing the search keeps the view
+    G._on_county_search(labels)
+    assert fake["map_state"] == "LA"
+    fake["county_search"] = SAN_JUAN
+    G._on_county_search(labels)
+    assert fake["map_state"] is None
