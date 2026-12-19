@@ -1,7 +1,8 @@
 """View 1 - trends over time (T1, T3).
 
-Chart A = alternative 1A: three aligned timelines (declarations by type for every year 1953-2026; damage and
-federal funding in $; federal share) with the selected years shaded. A switch replaces it with an indexed line
+Chart A = alternative 1A: three timelines with the selected years shaded: declarations by type for every
+year 1953-2026, then damage and federal funding in $ and federal share on a shared axis from MONEY_FROM, where the
+money data starts. A switch replaces it with an indexed line
 chart (declarations, damage and federal funding on one log axis, mean of INDEX_BASE_YEARS = 100), so the three
 trends can be compared on one scale. A horizontal box brush on either sets the global year range. Chart B = the
 linked scatter from 1B: damage per year (log) against federal share, years inside the selected range coloured by
@@ -39,9 +40,10 @@ NOTE_FONT = dict(size=12, color=INK_2)
 
 EXPLAIN_A = """
 - **מה רואים:** למעלה, מספר ההכרזות בכל שנה לפי סוג ההכרזה (1953–2026). באמצע, הנזק (עלות השיקום המוערכת של
-  התשתיות) והמימון הפדרלי שאושר. למטה, החלק שהממשל הפדרלי מימן מתוך הנזק.
+  התשתיות) והמימון הפדרלי שאושר. למטה, החלק שהממשל הפדרלי מימן מתוך הנזק. שני הגרפים התחתונים מתחילים ב-1999,
+  השנה הראשונה עם נתוני כסף מלאים.
 - **השאלות:** האם מספר ההכרזות, הנזק והמימון עולים יחד? האם החלק הפדרלי גדל עם השנים?
-- **איך קוראים:** משווים בין הגרפים לאורך קו אנכי אחד. הקו המקווקו מסמן 75%, החלוקה הסטנדרטית: FEMA מממנת לפחות
+- **איך קוראים:** את הנזק ואת החלק הפדרלי משווים לאורך קו אנכי אחד. הקו המקווקו מסמן 75%, החלוקה הסטנדרטית: FEMA מממנת לפחות
   75% מעלות השיקום. במצב "מדד" שלוש הסדרות מוצגות על ציר אחד, כך שאפשר להשוות את קצב העלייה שלהן ישירות.
 - **אינטראקציה:** גוררים לרוחב על הגרף כדי לבחור טווח שנים. הבחירה מסננת את כל הדף ומעדכנת את המחוון בסרגל
   הצד. מעבר עם העכבר מעל שנה מציג את הערכים שלה. לחיצה על סוג הכרזה במקרא מסתירה אותו.
@@ -95,7 +97,7 @@ def _money_tick(v):
 def timeline_figure(decl, money, years, unit=""):
     """Alternative 1A. decl = yearly_declarations (every year), money = yearly_money, years = selected (first, last);
     unit = money unit for the middle panel's title ("" = none)."""
-    fig = make_subplots(rows=3, cols=1, shared_xaxes=True, vertical_spacing=0.08, row_heights=[0.36, 0.38, 0.26],
+    fig = make_subplots(rows=3, cols=1, vertical_spacing=0.1, row_heights=[0.36, 0.38, 0.26],
                         subplot_titles=["מספר הכרזות האסון בשנה, לפי סוג ההכרזה",
                                         "עלות השיקום המוערכת (נזק) והמימון הפדרלי בשנה" + (f", {unit}" if unit else ""),
                                         "החלק הפדרלי מתוך הנזק"])
@@ -126,7 +128,8 @@ def timeline_figure(decl, money, years, unit=""):
                     customdata=[f"{_pct(v)}  {SHARE_LABEL}{n}" for v, n in zip(m.federalShare, late)],
                     hovertemplate="%{customdata}<extra></extra>")
     fig.add_hline(y=STANDARD_SHARE, row=3, col=1, line=dict(color=INK_2, width=1.5, dash="dash"), layer="below",
-                  annotation=dict(text="חלוקת עלויות סטנדרטית 75%", font=NOTE_FONT), annotation_position="top left")
+                  annotation=dict(text="חלוקת עלויות סטנדרטית 75%", font=NOTE_FONT, x=0.3, xanchor="center"),
+                  annotation_position="top left")   # x=0.3 of the panel: the gap between the 2001 and 2012 peaks
 
     fig.add_vrect(x0=years[0] - 0.5, x1=years[1] + 0.5, row="all", col=1, fillcolor=SELECTION_FILL, line_width=0,
                   layer="below")
@@ -135,12 +138,12 @@ def timeline_figure(decl, money, years, unit=""):
                       fillcolor=_rgba(SURFACE, 0.6), layer="above")
     fig.add_annotation(x=LAST_YEAR + 0.5, y=1, xref="x2", yref="y2 domain", xanchor="right", yanchor="top",
                        text="מימון חלקי", showarrow=False, font=NOTE_FONT)
-    fig.add_annotation(x=(FIRST_YEAR + MONEY_FROM) / 2, y=0.5, xref="x2", yref="y2 domain", showarrow=False,
-                       text=f"נתוני הכסף מתחילים ב-{MONEY_FROM}", font=NOTE_FONT)
     if m.damage.max() > 0:  # direct labels at the peak: at the line ends (2026) both series sit near 0 and collide
         p = m.loc[m.damage.idxmax()]
+        early = p.year < (MONEY_FROM + LAST_YEAR) / 2   # labels open towards the middle, so they stay inside the panel
         for v, label, side in ((p.damage, DAMAGE_LABEL, "bottom"), (p.federal, FEDERAL_LABEL, "top")):
-            fig.add_annotation(x=p.year, y=v / 1e9, xref="x2", yref="y2", xanchor="right", yanchor=side, xshift=-8,
+            fig.add_annotation(x=p.year, y=v / 1e9, xref="x2", yref="y2", yanchor=side,
+                               xanchor="left" if early else "right", xshift=20 if early else -20,
                                text=f"{fmt_money(v)}  {label}", showarrow=False, font=NOTE_FONT)
     else:
         fig.add_annotation(x=(MONEY_FROM + LAST_YEAR) / 2, y=0.5, xref="x2", yref="y2 domain", showarrow=False,
@@ -149,6 +152,9 @@ def timeline_figure(decl, money, years, unit=""):
     peak = max(m.damage.max(), m.federal.max(), 0) / 1e9
     fig.update_xaxes(range=[FIRST_YEAR - 0.5, LAST_YEAR + 0.5], dtick=10, showspikes=True, spikemode="across",
                      spikethickness=1, spikedash="solid", spikecolor=AXIS)
+    for r in (2, 3):   # money rows: no empty decades before the data starts
+        fig.update_xaxes(range=[MONEY_FROM - 0.5, LAST_YEAR + 0.5], dtick=None, matches="x3", showticklabels=r == 3,
+                         tickvals=list(range(2000, LAST_YEAR + 1, 2)), row=r, col=1)
     fig.update_xaxes(title_text="שנת ההכרזה", row=3, col=1)
     fig.update_yaxes(range=[0, peak * 1.2 or 1], tickprefix="$", ticksuffix="B", row=2, col=1)
     fig.update_yaxes(range=_share_range(m.federalShare), tickformat=".0%", row=3, col=1)
@@ -327,7 +333,7 @@ def render(t: dict, f: Filters) -> None:
     y0, y1 = f.years
     span = f"{y0}–{y1}" if y0 < y1 else str(y0)
 
-    st.subheader("הכרזות, נזק ומימון על ציר שנים משותף")
+    st.subheader("הכרזות, נזק ומימון לאורך השנים")
     st.markdown(EXPLAIN_A)
     indexed = st.radio("הצגה", MODES, horizontal=True, key="timeline_mode") == MODES[1]
     unit = f"דולרים של {C.CPI_BASE_YEAR}" if f.real_dollars else "דולרים נומינליים"

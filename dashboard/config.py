@@ -113,17 +113,25 @@ RTL_CSS = f"""<style>
 [data-testid="stButton"]
 {{direction: rtl; text-align: right;}}
 [data-testid="stPlotlyChart"], [data-testid="stDataFrame"], [data-baseweb="slider"] {{direction: ltr; text-align: left;}}
+/* newer Streamlit left-aligns lists and shrinks radios and buttons to their content, on the left */
+[data-testid="stMarkdownContainer"] :is(ul, ol, li) {{text-align: right;}}
+[data-testid="stMarkdownContainer"] :is(ul, ol) {{padding-left: 0; padding-right: 1.2rem;}}
+[data-testid="stMarkdownContainer"] li {{margin-left: 0; margin-right: 0; padding-left: 0; padding-right: .3rem;}}
+[data-testid="stElementContainer"]:has(> :is([data-testid="stRadio"], [data-testid="stButton"])) {{margin-left: auto;}}
+[data-testid="stMetricLabel"] > span:has([data-testid="stTooltipIcon"]),
+[data-testid="stCheckbox"] [data-testid="stWidgetLabel"] > span:has([data-testid="stTooltipIcon"]) {{margin-left: 0; margin-right: 6px;}}
 /* BaseWeb spaces controls with physical left/right properties: mirror them for rtl */
 [data-testid="stWidgetLabel"] > div:has(> [data-testid="stTooltipIcon"]) {{justify-content: flex-start; margin-right: .3rem;}}
 [data-testid="stWidgetLabel"] > label:has([data-testid="stTooltipIcon"]) {{margin-right: .3rem;}}
 [data-testid="stCheckbox"] [data-baseweb="checkbox"] > div:last-child,
 [data-testid="stRadio"] [data-baseweb="radio"] > div:last-child {{padding-left: 0; padding-right: 8px;}}
 [data-testid="stRadio"] [data-baseweb="radio"] {{margin-right: 0; margin-left: 1rem;}}
-[data-testid="stMultiSelect"] [data-baseweb="tag"] {{background-color: {GRID} !important; color: {INK} !important;}}
+[data-testid="stMultiSelect"] :is([data-baseweb="tag"], [data-tag]) {{background-color: {GRID} !important; color: {INK} !important;}}
 [data-testid="stMultiSelect"] [data-baseweb="tag"] > span:first-child {{max-width: none;}}
 [data-testid="stMultiSelect"] [data-baseweb="tag"] > span:last-child {{margin-left: 0; margin-right: 8px;}}
+[data-testid="stMultiSelect"] [data-tag] > button {{padding-left: 0; padding-right: 8px;}}
 /* one type scale in the main area: page title > section question > chart title (the sidebar keeps its own) */
-[data-testid="stAppViewBlockContainer"] h1 {{font-size: 2.25rem;}}
-[data-testid="stAppViewBlockContainer"] h2 {{font-size: 1.75rem;}}
-[data-testid="stAppViewBlockContainer"] h3 {{font-size: 1.3rem;}}
+:is([data-testid="stAppViewBlockContainer"], [data-testid="stMainBlockContainer"]) h1 {{font-size: 2.25rem;}}
+:is([data-testid="stAppViewBlockContainer"], [data-testid="stMainBlockContainer"]) h2 {{font-size: 1.75rem;}}
+:is([data-testid="stAppViewBlockContainer"], [data-testid="stMainBlockContainer"]) h3 {{font-size: 1.3rem;}}
 </style>"""

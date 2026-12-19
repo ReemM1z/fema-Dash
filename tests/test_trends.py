@@ -50,7 +50,9 @@ def test_timeline_default(t):
 
     lay = fig.layout
     assert (lay.hovermode, lay.dragmode, lay.selectdirection, lay.barmode) == ("x unified", "select", "h", "stack")
-    assert lay.xaxis.range == (config.FIRST_YEAR - 0.5, config.LAST_YEAR + 0.5)
+    assert lay.xaxis.range == (config.FIRST_YEAR - 0.5, config.LAST_YEAR + 0.5) and lay.xaxis.matches is None
+    assert lay.xaxis2.range == lay.xaxis3.range == (config.MONEY_FROM - 0.5, config.LAST_YEAR + 0.5)   # no empty decades
+    assert lay.xaxis2.matches == "x3"
     assert (lay.yaxis2.tickprefix, lay.yaxis2.ticksuffix, lay.yaxis3.tickformat) == ("$", "B", ".0%")
     band = [s for s in lay.shapes if s.fillcolor == config.SELECTION_FILL]
     assert sorted(s.xref for s in band) == ["x", "x2", "x3"] and {(s.x0, s.x1) for s in band} == {(1998.5, 2023.5)}
