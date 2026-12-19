@@ -158,7 +158,8 @@ def render_links(pages):
     for col, page, (name, _, question) in zip(st.columns(4)[::-1], pages, PAGES):  # first page on the right (RTL)
         with col.container(border=True):
             st.page_link(page)
-            st.markdown(f"**{question}**\n\n{C.FINDINGS[name]}")
+            finding = C.FINDINGS[name].replace("–", "–\u2060")  # word joiner: never wrap inside a range
+            st.markdown(f"**{question}**\n\n{finding}")
 
 
 def main():
