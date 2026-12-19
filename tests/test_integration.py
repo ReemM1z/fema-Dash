@@ -68,7 +68,8 @@ def test_user_session():
     at.selectbox(key="county_search").set_value(SAN_JUAN_PR)
     run(at, "San Juan PR")
     assert "כרטיס מחוז: San Juan, PR" in texts(at) and "מחוץ להטלה של המפה" in texts(at)
-    assert len(at.selectbox) == 1                                              # one county search box on the page
+    assert [s.key for s in at.selectbox] == ["county_search", "map_state"]     # one county search box on the page
+    assert at.selectbox(key="map_state").value is None                         # off the map: no state to zoom to
 
     at.session_state["selected_fips"] = [HARRIS_TX, "22071", "12086"]   # what the scatter callback stores
     run(at, "brushed")

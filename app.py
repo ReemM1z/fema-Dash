@@ -12,7 +12,8 @@ from dashboard.data import Filters, kpis, load_tables
 
 # Session-state contract shared with the views: the sidebar filters and the county brushing.
 DEFAULTS = {"year_range": C.DEFAULT_YEARS, "include_covid": False, "real_dollars": True, "decl_types": C.DECL_TYPES,
-            "groups": C.GROUP_ORDER, "selected_fips": [], "county_search": None}
+            "groups": C.GROUP_ORDER, "selected_fips": [], "county_search": None,
+            "map_state": None}
 
 ABOUT_DATA = f"""
 - **כסף רק מ-1999.** לפני 1999 כמעט אין פרויקטים במאגר ה-PA, ולכן הנזק והמימון מוצגים מ-1999. מספר ההכרזות מוצג מ-1953.
