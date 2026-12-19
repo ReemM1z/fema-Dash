@@ -24,10 +24,16 @@ NEAR_MEDIAN = 0.1        # scatter points this close to the median are near-whit
 TOP_STATES = 15
 CHART_HEIGHT = 440
 SCATTER_SIZE, SCATTER_OPACITY = 6, 0.6   # ~2,400 counties: smaller, translucent points show the dense core
-US_SIZE, MAX_SCALE = (41, 25), 20       # the whole map in degrees of latitude (width, height); zoom limit for DC
+# WebGL (tile map) traces: SVG geo traces re-project all ~3,200 polygons on every wheel or drag step (~0.4 s).
+# Plotly 7 dropped the *mapbox names; older Streamlit front ends only know those.
+MAP = "mapbox" if hasattr(go, "Choroplethmapbox") else "map"
+ChoroplethGL, LineGL = getattr(go, f"Choropleth{MAP}"), getattr(go, f"Scatter{MAP}")
+US_SIZE, US_ZOOM, MAX_SCALE = (53, 32), 2.85, 20  # whole map in map degrees (width, height); zoom limit for DC
+# shortcut: US_ZOOM is fixed (tile maps do not fit their container), set for a ~490 px column (1366 px screen)
+US_VIEW = dict(center=dict(lon=0, lat=-0.5), zoom=US_ZOOM)
 TRANSPARENT = [[0, "rgba(0,0,0,0)"], [1, "rgba(0,0,0,0)"]]
 LABEL_BG = "rgba(255,255,255,0.85)"   # SURFACE, translucent: labels stay legible over the points
-OFF_MAP = {"PR", "VI", "GU", "AS", "MP", "FM", "MH", "PW"}   # outside Plotly's albers-usa projection
+OFF_MAP = {"PR", "VI", "GU", "AS", "MP", "FM", "MH", "PW"}   # outside the albers-usa projection
 STATE_NAMES = {
     "AL": "Alabama", "AK": "Alaska", "AZ": "Arizona", "AR": "Arkansas", "CA": "California", "CO": "Colorado",
     "CT": "Connecticut", "DE": "Delaware", "DC": "District of Columbia", "FL": "Florida", "GA": "Georgia",
@@ -130,17 +136,16 @@ def _subset(by_id, ids):
 
 def _bbox(features):
     """Bounding box of county polygons: (lon, lat) minimum and maximum."""
-    polys = [p for g in (ft["geometry"] for ft in features)
-             for p in ([g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"])]
-    pts = np.concatenate([np.asarray(r, dtype=float) for p in polys for r in p])
-    pts[pts[:, 0] > 0, 0] -= 360       # the Aleutians cross the date line
+    pts = np.concatenate([r for ft in features for r in D.county_rings(ft)])
     return pts.min(0), pts.max(0)
 
 
-def _center(feature):
-    """Bounding-box centre (lon, lat) of a county polygon, for the search marker."""
+def _ring(feature):
+    """(lon, lat) of a circle around a county, never smaller than ~10 px on the whole map."""
     lo, hi = _bbox([feature])
-    return tuple((lo + hi) / 2)
+    (lon, lat), r = (lo + hi) / 2, max(0.65 * math.dist(lo, hi), 1)
+    a = np.linspace(0, 2 * np.pi, 49)
+    return lon + r * np.cos(a), lat + r * np.sin(a)
 
 
 def focus_state(fig, geojson, labels, state):
@@ -148,10 +153,9 @@ def focus_state(fig, geojson, labels, state):
     drops whatever the reader zoomed with the wheel."""
     lo, hi = _bbox([ft for ft in geojson["features"] if labels.get(ft["id"], "").endswith(f", {state}")])
     lon, lat = (lo + hi) / 2
-    width, height = (hi[0] - lo[0]) * math.cos(math.radians(lat)), hi[1] - lo[1]   # in degrees of latitude
-    inset = 0.35 if state == "AK" else 1            # albers-usa draws Alaska at 0.35 of the scale
-    scale = 0.8 * min(US_SIZE[0] / width, US_SIZE[1] / height) / inset
-    return fig.update_geos(center=dict(lon=lon, lat=lat), projection_scale=min(max(scale, 1), MAX_SCALE))
+    scale = 0.8 * min(US_SIZE[0] / (hi[0] - lo[0]), US_SIZE[1] / (hi[1] - lo[1]))
+    zoom = US_ZOOM + math.log2(min(max(scale, 1), MAX_SCALE))
+    return fig.update_layout({MAP: dict(center=dict(lon=lon, lat=lat), zoom=zoom)})
 
 
 def map_figure(cs, median, geojson, measure, labels, selected=(), searched=None):
@@ -185,32 +189,29 @@ def map_base_figure(cs, median, geojson, measure, labels):
         text = [_pow10(k) for k in ticks]
         scale = dict(colorscale=SEQUENTIAL_BLUE, zmin=lo, zmax=hi)
         title = ["מימון פדרלי", "(סקאלה לוגריתמית)"]
-    border = dict(color=SURFACE, width=0.2)
+    border = dict(color="rgba(255,255,255,0.35)", width=0.2)     # WebGL draws hairlines ~1 px: solid white washes out
     fig = go.Figure()
     base = m[~has]
-    fig.add_trace(go.Choropleth(
+    fig.add_trace(ChoroplethGL(
         geojson=_subset(by_id, base.fips), featureidkey="id", locations=base.fips, z=np.zeros(len(base)),
         zmin=0, zmax=1, colorscale=[[0, NO_DATA], [1, NO_DATA]], showscale=False, marker_line=mesh or border,
         customdata=_customdata(base), hovertemplate=HOVER, name="no-data"))
     if has.any():
         d = m[has]
-        fig.add_trace(go.Choropleth(
+        fig.add_trace(ChoroplethGL(
             geojson=_subset(by_id, d.fips), featureidkey="id", locations=d.fips, z=z[has], **scale,
             marker_line=border, customdata=_customdata(d), hovertemplate=HOVER, name="data",
-            colorbar=dict(tickvals=ticks, ticktext=text, thickness=12, len=0.7, outlinewidth=0, x=1.0, xpad=4,
-                          title="<br>".join(_rtl(s) for s in title) + "<br> ",   # blank line: clears the top tick
+            colorbar=dict(tickvals=ticks, ticktext=text, thickness=12, len=0.8, outlinewidth=0,
+                          orientation="h", y=0, yanchor="top",       # below the map, which needs the full width
+                          title=dict(text=_rtl(" ".join(title)), side="top"),
                           tickfont=dict(color=INK_2, size=12), title_font=dict(color=INK_2, size=12))))
-    states = [s for s in STATE_NAMES if s not in OFF_MAP]
-    fig.add_trace(go.Choropleth(       # state borders for orientation (Plotly's built-in state shapes)
-        locationmode="USA-states", locations=states, z=np.zeros(len(states)), colorscale=TRANSPARENT,
-        showscale=False, marker_line=dict(color=SURFACE, width=1), hoverinfo="skip", name="states"))
-    fig.update_layout(**base_layout(height=CHART_HEIGHT, margin=dict(l=0, r=0, t=0, b=0)),
-                      hoverlabel_align="right",
-                      geo=dict(scope="usa", projection_type="albers usa", resolution=50, bgcolor=SURFACE,
-                               showlakes=True, lakecolor=SURFACE, showland=False, showframe=False))
-    if hasattr(go.layout.geo.Projection, "minscale"):      # Plotly 6+: the wheel cannot shrink the map below full size
-        fig.update_geos(projection_minscale=1)
-    return fig
+    lon, lat = D.state_borders(geojson)
+    fig.add_trace(LineGL(lon=lon, lat=lat, mode="lines", line=dict(color=SURFACE, width=1), hoverinfo="skip",
+                         showlegend=False, name="states"))       # state borders for orientation
+    fig.update_layout(**base_layout(height=CHART_HEIGHT, margin=dict(l=0, r=0, t=0, b=0)), hoverlabel_align="right")
+    # white-bg: no tiles, no network; the bounds keep the reader from losing the map
+    return fig.update_layout({MAP: dict(style="white-bg", bounds=dict(west=-60, east=60, south=-40, north=40),
+                                        **US_VIEW)})
 
 
 def add_map_highlights(fig, geojson, selected=(), searched=None):
@@ -219,15 +220,15 @@ def add_map_highlights(fig, geojson, selected=(), searched=None):
     for name, ids, width in [("selected", list(selected), 1.5), ("searched", [searched] if searched else [], 2.5)]:
         ids = [i for i in ids if i in by_id]
         if ids:
-            fig.add_trace(go.Choropleth(
+            fig.add_trace(ChoroplethGL(
                 geojson=_subset(by_id, ids), featureidkey="id", locations=ids, z=np.zeros(len(ids)),
                 colorscale=TRANSPARENT, showscale=False, marker_line=dict(color=INK, width=width),
                 hoverinfo="skip", name=name))
     if searched in by_id:              # a ring finds a small county on a national map; white halo under ink
-        lon, lat = _center(by_id[searched])
-        fig.add_trace(go.Scattergeo(
-            lon=[lon, lon], lat=[lat, lat], mode="markers", hoverinfo="skip", showlegend=False, name="search-ring",
-            marker=dict(size=[24, 20], symbol="circle-open", color=[SURFACE, INK], line=dict(width=[5, 2.5]))))
+        lon, lat = _ring(by_id[searched])
+        for name, color, width in [("search-halo", SURFACE, 6), ("search-ring", INK, 2.5)]:
+            fig.add_trace(LineGL(lon=lon, lat=lat, mode="lines", line=dict(color=color, width=width),
+                                 hoverinfo="skip", showlegend=False, name=name))
     return fig
 
 
