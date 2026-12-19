@@ -139,15 +139,18 @@ FULL_APP_CASES = {
     "brushed and searched counties": {"selected_fips": ["22071", "06037"], "county_search": "22071"},
     "no groups": {"groups": []},
 }
+CHARTS = {"home": 0, "trends": 2, "damage_types": 1, "seasonality": 1, "geography": 3}  # with the default filters
 
 
 @pytest.mark.skipif(not VIEWS_READY, reason="the four view modules are not written yet")
 @pytest.mark.parametrize("state", FULL_APP_CASES.values(), ids=FULL_APP_CASES.keys())
-def test_full_app_runs(state):
+@pytest.mark.parametrize("page", CHARTS)
+def test_full_app_runs(state, page, open_page):
     at = AppTest.from_file(str(C.ROOT / "app.py"), default_timeout=180)
     for key, value in state.items():
         at.session_state[key] = value
-    at.run()
+    open_page(at, page)
     assert not at.exception, [e.value for e in at.exception]
     if not state:
-        assert len(at.get("plotly_chart")) >= 4  # every view draws at least one chart with the defaults
+        assert len(at.get("plotly_chart")) == CHARTS[page]
+        assert len(at.title) == (page == "home") and len(at.metric) == 4

@@ -110,7 +110,7 @@ RTL_CSS = f"""<style>
 [data-testid="stHeading"], [data-testid="stMetric"], [data-testid="stExpander"], [data-testid="stAlert"],
 [data-testid="stWidgetLabel"], [data-testid="stCheckbox"], [data-testid="stRadio"], [data-testid="stSelectbox"],
 [data-testid="stMultiSelect"], [data-testid="stTooltipContent"], [data-testid="stVirtualDropdown"],
-[data-testid="stButton"]
+[data-testid="stButton"], [data-testid="stSidebarNavItems"], [data-testid="stPageLink"]
 {{direction: rtl; text-align: right;}}
 [data-testid="stPlotlyChart"], [data-testid="stDataFrame"], [data-baseweb="slider"] {{direction: ltr; text-align: left;}}
 /* newer Streamlit left-aligns lists and shrinks radios and buttons to their content, on the left */
@@ -130,6 +130,11 @@ RTL_CSS = f"""<style>
 [data-testid="stMultiSelect"] [data-baseweb="tag"] > span:first-child {{max-width: none;}}
 [data-testid="stMultiSelect"] [data-baseweb="tag"] > span:last-child {{margin-left: 0; margin-right: 8px;}}
 [data-testid="stMultiSelect"] [data-tag] > button {{padding-left: 0; padding-right: 8px;}}
+/* the page menu: roomier rows; the open page is a white pill with a blue number (aria-current: newer Streamlit only) */
+[data-testid="stSidebarNavLink"] {{padding-top: .5rem; padding-bottom: .5rem; font-size: 1rem;}}
+[data-testid="stSidebarNavLink"][aria-current="page"] {{background-color: {SURFACE}; box-shadow: 0 1px 4px rgba(0, 0, 0, .18);}}
+[data-testid="stSidebarNavLink"][aria-current="page"] [data-testid="stIconMaterial"] {{color: #257de0;}}
+[data-testid="stPageLink"] p {{font-weight: 600;}}
 /* one type scale in the main area: page title > section question > chart title (the sidebar keeps its own) */
 :is([data-testid="stAppViewBlockContainer"], [data-testid="stMainBlockContainer"]) h1 {{font-size: 2.25rem;}}
 :is([data-testid="stAppViewBlockContainer"], [data-testid="stMainBlockContainer"]) h2 {{font-size: 1.75rem;}}

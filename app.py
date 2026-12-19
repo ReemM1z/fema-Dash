@@ -1,9 +1,10 @@
 """FEMA disasters and the federal response, 1953-2026. Entry point: streamlit run app.py
 
-The shell only: header, global sidebar filters, KPI row and footer. Each section of the page is a view module in
+The shell only: page menu, header, global sidebar filters, KPI row and footer. Each menu page is a view module in
 dashboard/views/ with render(t, f); main() imports them late so the shell can be tested on its own.
 """
 from copy import copy
+from importlib import import_module
 
 import streamlit as st
 
@@ -14,6 +15,14 @@ from dashboard.data import Filters, kpis, load_tables
 DEFAULTS = {"year_range": C.DEFAULT_YEARS, "include_covid": False, "real_dollars": True, "decl_types": C.DECL_TYPES,
             "groups": C.GROUP_ORDER, "selected_fips": [], "county_search": None,
             "map_state": None}
+# Widgets that live on one page only: Streamlit drops their state when another page opens, unless it is set again.
+PAGE_WIDGETS = ["county_search", "map_state", "timeline_mode", "damage_mode", "map_measure"]
+
+# The menu pages after the opening page: view module (also the URL), menu title, the question it answers.
+PAGES = [("trends", "מגמות לאורך זמן", "האם ההכרזות עולות יחד עם הנזק והמימון?"),
+         ("damage_types", "סוגי אסון", "אילו סוגי אסון אחראים לקפיצות בנזק?"),
+         ("seasonality", "עונתיות", "מתי בשנה פוגע כל סוג אסון, ומתי נגרם הנזק?"),
+         ("geography", "פיזור גיאוגרפי", "לאן הולך הכסף, ואילו מחוזות חורגים מהמקובל?")]
 
 ABOUT_DATA = f"""
 - **כסף רק מ-1999.** לפני 1999 כמעט אין פרויקטים במאגר ה-PA, ולכן הנזק והמימון מוצגים מ-1999. מספר ההכרזות מוצג מ-1953.
@@ -37,7 +46,7 @@ def render_header():
         "ארבעה חלקים עונים על השאלה: מגמות לאורך זמן, סוגי האסון שמאחורי קפיצות הנזק, עונתיות ופיזור גיאוגרפי.")
     how.markdown(
         "**איך משתמשים**\n\n"
-        "- המסננים בסרגל הצד חלים על כל הגרפים.\n"
+        "- התפריט בסרגל הצד עובר בין חלקי הדשבורד. המסננים שמתחתיו חלים על כל העמודים ונשמרים במעבר.\n"
         "- גרירת מלבן על ציר הזמן בחלק המגמות בוחרת טווח שנים.\n"
         "- סימון מחוזות (מלבן או לאסו) בגרף הפיזור של המחוזות מסמן אותם במפה.\n"
         "- התיבה 'איתור מחוז' בחלק הגיאוגרפי מוצאת מחוז לפי שמו ופותחת את כרטיס המחוז.\n"
@@ -55,9 +64,12 @@ def sidebar_filters():
     for key, value in DEFAULTS.items():
         if key not in st.session_state:  # widgets get no value=, so callbacks and reset may set their state
             st.session_state[key] = copy(value)
+    for key in PAGE_WIDGETS:
+        if key in st.session_state:
+            st.session_state[key] = st.session_state[key]
     with st.sidebar:
         st.header("מסננים")
-        st.caption("חלים על כל הגרפים בדף.")
+        st.caption("חלים על כל הגרפים בכל העמודים.")
         years = st.slider(
             "טווח שנים", C.FIRST_YEAR, C.LAST_YEAR, key="year_range",
             help="השנים שמוצגות בכל הגרפים. גרף ההכרזות מציג תמיד את כל השנים 1953–2026 ומסמן את הטווח. "
@@ -140,23 +152,42 @@ def render_footer():
         "פרויקט בקורס ויזואליזציה של מידע, סמסטר א׳ תשפ״ז.")
 
 
+def render_links(pages):
+    """The opening page's jump list: the question each page answers, under a link to it."""
+    st.subheader("ארבע שאלות, ארבעה עמודים")
+    for col, page, (_, _, question) in zip(st.columns(4)[::-1], pages, PAGES):  # first page on the right (RTL)
+        with col.container(border=True):
+            st.page_link(page)
+            st.markdown(question)
+
+
 def main():
     st.set_page_config(page_title="אסונות בארה״ב והתגובה הפדרלית", layout="wide",
                        initial_sidebar_state="expanded")
     st.markdown(C.RTL_CSS, unsafe_allow_html=True)
-    render_header()
-    f = sidebar_filters()
+
+    def home():
+        render_header()
+        if f is not None:
+            render_kpis(t, f)
+        render_links(view_pages)
+
+    def view_page(name):
+        def page():
+            if f is not None:
+                render_kpis(t, f)
+                st.divider()
+                import_module(f"dashboard.views.{name}").render(t, f)
+        return page
+
+    view_pages = [st.Page(view_page(name), title=title, icon=f":material/counter_{i}:", url_path=name)
+                  for i, (name, title, _) in enumerate(PAGES, 1)]
+    current = st.navigation([st.Page(home, title="עמוד פתיחה", icon=":material/home:", default=True), *view_pages])
+    f = sidebar_filters()  # here and not inside a page, so the filters keep their values on every page
     if f is not None:
         with st.spinner("טוען נתונים…"):
             t = load_tables()
-        render_kpis(t, f)
-        from dashboard.views import damage_types, geography, seasonality, trends
-        for view in (trends, damage_types, seasonality, geography):
-            st.divider()
-            try:
-                view.render(t, f)
-            except Exception as e:  # a failing section must not blank the ones below it; rerun/stop pass through
-                st.exception(e)
+    current.run()
     st.divider()
     render_footer()
 
