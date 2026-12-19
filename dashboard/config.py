@@ -39,8 +39,8 @@ GROUP_LABELS = {
 DECL_TYPES = ["DR", "EM", "FM"]
 # Declaration types get their own muted family (brown / lavender-gray / tan), outside the disaster-group hues:
 # no hue means both a declaration type and a disaster group, and DR/FM are no longer a red-green pair.
-# Pairwise CIELAB distance >= 44 under normal vision, deuteranopia and protanopia (simulated, Machado 2009).
-DECL_COLORS = {"DR": "#5b4636", "EM": "#9a8fbf", "FM": "#c9a66b"}
+# Contrast on white >= 3:1; pairwise CIELAB distance >= 44 under normal vision, deuteranopia and protanopia (simulated, Machado 2009).
+DECL_COLORS = {"DR": "#5b4636", "EM": "#8c80b8", "FM": "#b8873a"}
 DECL_LABELS = {"DR": "אסון גדול (DR)", "EM": "חירום (EM)", "FM": "סיוע בכיבוי שריפה (FM)"}
 
 # One meaning, one color, across the whole dashboard. The categorical hues belong to the disaster groups,
