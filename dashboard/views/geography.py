@@ -24,6 +24,7 @@ NEAR_MEDIAN = 0.1        # scatter points this close to the median are near-whit
 TOP_STATES = 15
 CHART_HEIGHT = 440
 SCATTER_SIZE, SCATTER_OPACITY = 6, 0.6   # ~2,400 counties: smaller, translucent points show the dense core
+US_SIZE, MAX_SCALE = (41, 25), 20       # the whole map in degrees of latitude (width, height); zoom limit for DC
 TRANSPARENT = [[0, "rgba(0,0,0,0)"], [1, "rgba(0,0,0,0)"]]
 LABEL_BG = "rgba(255,255,255,0.85)"   # SURFACE, translucent: labels stay legible over the points
 OFF_MAP = {"PR", "VI", "GU", "AS", "MP", "FM", "MH", "PW"}   # outside Plotly's albers-usa projection
@@ -127,12 +128,30 @@ def _subset(by_id, ids):
     return {"type": "FeatureCollection", "features": [by_id[i] for i in ids]}
 
 
+def _bbox(features):
+    """Bounding box of county polygons: (lon, lat) minimum and maximum."""
+    polys = [p for g in (ft["geometry"] for ft in features)
+             for p in ([g["coordinates"]] if g["type"] == "Polygon" else g["coordinates"])]
+    pts = np.concatenate([np.asarray(r, dtype=float) for p in polys for r in p])
+    pts[pts[:, 0] > 0, 0] -= 360       # the Aleutians cross the date line
+    return pts.min(0), pts.max(0)
+
+
 def _center(feature):
     """Bounding-box centre (lon, lat) of a county polygon, for the search marker."""
-    g = feature["geometry"]
-    rings = g["coordinates"] if g["type"] == "Polygon" else [r for poly in g["coordinates"] for r in poly]
-    pts = np.concatenate([np.asarray(r, dtype=float) for r in rings])
-    return tuple((pts.min(0) + pts.max(0)) / 2)
+    lo, hi = _bbox([feature])
+    return tuple((lo + hi) / 2)
+
+
+def focus_state(fig, geojson, labels, state):
+    """Zooms the map to one state. The zoom lives in the figure because Streamlit rebuilds a changed chart, which
+    drops whatever the reader zoomed with the wheel."""
+    lo, hi = _bbox([ft for ft in geojson["features"] if labels.get(ft["id"], "").endswith(f", {state}")])
+    lon, lat = (lo + hi) / 2
+    width, height = (hi[0] - lo[0]) * math.cos(math.radians(lat)), hi[1] - lo[1]   # in degrees of latitude
+    inset = 0.35 if state == "AK" else 1            # albers-usa draws Alaska at 0.35 of the scale
+    scale = 0.8 * min(US_SIZE[0] / width, US_SIZE[1] / height) / inset
+    return fig.update_geos(center=dict(lon=lon, lat=lat), projection_scale=min(max(scale, 1), MAX_SCALE))
 
 
 def map_figure(cs, median, geojson, measure, labels, selected=(), searched=None):
@@ -189,6 +208,8 @@ def map_base_figure(cs, median, geojson, measure, labels):
                       hoverlabel_align="right",
                       geo=dict(scope="usa", projection_type="albers usa", resolution=50, bgcolor=SURFACE,
                                showlakes=True, lakecolor=SURFACE, showland=False, showframe=False))
+    if hasattr(go.layout.geo.Projection, "minscale"):      # Plotly 6+: the wheel cannot shrink the map below full size
+        fig.update_geos(projection_minscale=1)
     return fig
 
 
@@ -216,10 +237,11 @@ def _cached_base_map(f, measure, _cs, _median, _labels):
     return map_base_figure(_cs, _median, D.load_counties_geojson(), measure, _labels)
 
 
-def _cached_map(f, measure, selected, searched, cs, median, labels):
-    """Cached base map (a fresh copy per call) plus this run's highlights."""
-    return add_map_highlights(_cached_base_map(f, measure, cs, median, labels), D.load_counties_geojson(),
-                              selected, searched)
+def _cached_map(f, measure, selected, searched, state, cs, median, labels):
+    """Cached base map (a fresh copy per call) plus this run's highlights and state zoom."""
+    geojson = D.load_counties_geojson()
+    fig = add_map_highlights(_cached_base_map(f, measure, cs, median, labels), geojson, selected, searched)
+    return focus_state(fig, geojson, labels, state) if state else fig
 
 
 def state_bars_figure(ss, n=TOP_STATES):
@@ -350,6 +372,14 @@ def _clear_selection():
     st.session_state["selected_fips"] = []
 
 
+def _on_county_search(labels):
+    """A searched county moves the map to its state (territories are off the map: back to the whole map)."""
+    fips = st.session_state["county_search"]
+    if fips:
+        state = labels[fips][-2:]
+        st.session_state["map_state"] = None if state in OFF_MAP else state
+
+
 # ---------- section ----------
 
 def _no_money_reason(f):
@@ -411,10 +441,13 @@ def render(t: dict, f: D.Filters) -> None:
 
     st.subheader("מפת המחוזות ודירוג המדינות")
     st.markdown(EXPLAIN_MAP)
-    c_search, c_measure = st.columns([2, 3], gap="medium")     # RTL: the map switch sits right above the map
+    c_search, c_state, c_measure = st.columns([2, 1.2, 1.8], gap="medium")   # RTL: the map controls sit above the map
     measure = c_measure.radio("צביעת המפה", [MEASURE_FEDERAL, MEASURE_RATIO], horizontal=True, key="map_measure")
     searched = c_search.selectbox("איתור מחוז", opts.fips.tolist(), index=None, key="county_search",
-                                  format_func=lambda x: labels.get(x, x), placeholder="חיפוש מחוז לפי שם...")
+                                  format_func=lambda x: labels.get(x, x), placeholder="חיפוש מחוז לפי שם...",
+                                  on_change=_on_county_search, args=(labels,))
+    state = c_state.selectbox("מיקוד במדינה", [s for s in STATE_NAMES if s not in OFF_MAP], index=None, key="map_state",
+                              format_func=_state_label, placeholder="כל ארה״ב")
     selected = cs.fips[cs.fips.isin(st.session_state.get("selected_fips") or [])].tolist()
 
     bar_col, map_col = st.columns([2, 3], gap="medium")      # RTL: the map, the main view, on the right
@@ -422,8 +455,10 @@ def render(t: dict, f: D.Filters) -> None:
         ratio = measure == MEASURE_RATIO
         st.markdown(f"**יחס המימון במחוז לעומת החציון ({_pct(median)})**" if ratio else "**מימון פדרלי לפי מחוז**")
         if (cs.ratioVsMedian.notna() if ratio else cs.federal > 0).any():
-            st.plotly_chart(_cached_map(f, measure, tuple(selected), searched, cs, median, labels),
-                            use_container_width=True, theme=None, config={"scrollZoom": False})
+            st.plotly_chart(_cached_map(f, measure, tuple(selected), searched, state, cs, median, labels),
+                            use_container_width=True, theme=None, config={"scrollZoom": True})
+            st.caption("**להתקרבות:** גלגלת העכבר מעל המפה, או בחירת מדינה בתיבה 'מיקוד במדינה'. גרירה מזיזה את המפה, "
+                       "ולחיצה כפולה מחזירה לתצוגה ההתחלתית.")
         else:
             st.info(_md("אין מחוזות עם יחס מימון מחושב בסינון הנוכחי (נדרש נזק של $1M לפחות).") if ratio
                     else "אין מימון ברמת מחוז בסינון הנוכחי.")
@@ -438,7 +473,7 @@ def render(t: dict, f: D.Filters) -> None:
         sw, nc = (ss.damage_statewide.sum() / total, ss.damage_no_county.sum() / total) if total > 0 else (0, 0)
         st.caption(f"{sw:.0%} מהנזק בסינון רשום ברמת Statewide (כל המדינה) ו-{nc:.0%} בלי מחוז: הכסף הזה נספר "
                    "בעמודות המדינות, אבל לא במפת המחוזות. פוארטו ריקו והטריטוריות לא מופיעות בהטלה של המפה, אבל "
-                   "נמצאות בעמודות ובחיפוש. כפתורי הזום בפינת המפה מגדילים אזור.")
+                   "נמצאות בעמודות ובחיפוש.")
         with st.expander("הצגה כטבלה"):
             st.dataframe(county_table(cs.sort_values("federal", ascending=False)), hide_index=True,
                          use_container_width=True)
