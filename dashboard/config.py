@@ -139,11 +139,11 @@ RTL_CSS = f"""<style>
 [data-testid="stButton"], [data-testid="stSidebarNavItems"], [data-testid="stPageLink"]
 {{direction: rtl; text-align: right;}}
 [data-testid="stPlotlyChart"], [data-testid="stDataFrame"], [data-baseweb="slider"] {{direction: ltr; text-align: left;}}
-/* newer Streamlit left-aligns lists and shrinks radios and buttons to their content, on the left */
+/* newer Streamlit left-aligns lists and shrinks radios, buttons and page links to their content, on the left */
 [data-testid="stMarkdownContainer"] :is(ul, ol, li) {{text-align: right;}}
 [data-testid="stMarkdownContainer"] :is(ul, ol) {{padding-left: 0; padding-right: 1.2rem;}}
 [data-testid="stMarkdownContainer"] li {{margin-left: 0; margin-right: 0; padding-left: 0; padding-right: .3rem;}}
-[data-testid="stElementContainer"]:has(> :is([data-testid="stRadio"], [data-testid="stButton"])) {{margin-left: auto;}}
+[data-testid="stElementContainer"]:has(> :is([data-testid="stRadio"], [data-testid="stButton"], [data-testid="stPageLink"])) {{margin-left: auto;}}
 [data-testid="stMetricLabel"] > span:has([data-testid="stTooltipIcon"]),
 [data-testid="stCheckbox"] [data-testid="stWidgetLabel"] > span:has([data-testid="stTooltipIcon"]) {{margin-left: 0; margin-right: 6px;}}
 /* BaseWeb spaces controls with physical left/right properties: mirror them for rtl */
@@ -161,6 +161,9 @@ RTL_CSS = f"""<style>
 [data-testid="stSidebarNavLink"][aria-current="page"] {{background-color: {SURFACE}; box-shadow: 0 1px 4px rgba(0, 0, 0, .18);}}
 [data-testid="stSidebarNavLink"][aria-current="page"] [data-testid="stIconMaterial"] {{color: #257de0;}}
 [data-testid="stPageLink"] p {{font-weight: 600;}}
+/* opening-page cards: the title starts at the text's right edge (undo the link's side padding), equal heights */
+[data-testid="stPageLink"] a {{position: relative; right: -.5rem;}}
+[data-testid="stColumn"]:has([data-testid="stPageLink"]) :is([data-testid="stVerticalBlock"], [data-testid="stLayoutWrapper"]) {{height: 100%;}}
 /* one type scale in the main area: page title > section question > chart title (the sidebar keeps its own) */
 :is([data-testid="stAppViewBlockContainer"], [data-testid="stMainBlockContainer"]) h1 {{font-size: 2.25rem;}}
 :is([data-testid="stAppViewBlockContainer"], [data-testid="stMainBlockContainer"]) h2 {{font-size: 1.75rem;}}
