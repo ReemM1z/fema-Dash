@@ -1,4 +1,4 @@
-"""Tests for dashboard/views/damage_types.py (View 2, T2): figure contract, peak labels, table, render() on edge filters.
+"""Tests for dashboard/views/damage_types.py (View 2, T2): figure contract, circle labels, table, render() on edge filters.
 
 Run from the project root: python -m pytest tests/test_damage_types.py -q
 """
@@ -30,12 +30,14 @@ def frame(t, **kw):
     return damage_by_year_group(t, Filters(**kw))
 
 
-def bars(fig):
-    return [tr for tr in fig.data if tr.type == "bar"]
-
-
 def labels(fig):
-    return [tr for tr in fig.data if tr.type == "scatter"]
+    """(year, group) of every labelled circle."""
+    return {(x, tr.uid) for tr in fig.data for x, text in zip(tr.x, tr.text) if text}
+
+
+def diameters(fig):
+    """Largest circle per group, px (Plotly's area rule: size = sizeref * d^2 / 2)."""
+    return {tr.uid: (2 * max(tr.marker.size) / tr.marker.sizeref) ** 0.5 for tr in fig.data}
 
 
 def synthetic(totals, groups=("Hurricane/Tropical", "Flood")):
@@ -48,37 +50,40 @@ def test_default_figure(t):
     df = frame(t)
     fig = D.damage_figure(df)
     groups = [g for g in config.GROUP_ORDER if g in set(df.disasterGroup)]
-    assert [b.uid for b in bars(fig)] == groups                         # stack order = legend order = GROUP_ORDER
-    assert [b.name for b in bars(fig)] == [config.GROUP_LABELS[g] for g in groups]
-    assert fig.layout.barmode == "stack" and fig.layout.legend.traceorder == "reversed"   # RTL: baseline rightmost
-    for b, g in zip(bars(fig), groups):
-        assert set(b.marker.color) == {config.GROUP_COLORS[g]}          # nothing tinted before 2024
-        assert (b.marker.line.color, b.marker.line.width) == (config.SURFACE, 1)
-        assert b.hovertemplate.endswith("<extra></extra>") and b.legendgroup == g
-        assert np.nansum(b.y) == pytest.approx(df[df.disasterGroup == g].damage.sum() / 1e9)
-    assert (fig.layout.yaxis.tickprefix, fig.layout.yaxis.ticksuffix) == ("$", "B")
-    assert fig.layout.xaxis.showgrid is False and fig.layout.xaxis.dtick == 2 and not fig.layout.annotations
-    peaks = labels(fig)                                                 # 2017, 2005, 2012: all hurricanes
-    assert [p.x[0] for p in peaks] == [2017, 2005, 2012]
-    assert peaks[0].text[0].startswith(f"<b>{config.fmt_money(df[df.year == 2017].damage.sum())}</b><br>")
-    assert all(config.GROUP_LABELS["Hurricane/Tropical"] in p.text[0] for p in peaks)
-    assert all(p.legendgroup == "Hurricane/Tropical" and p.showlegend is False for p in peaks)
+    assert [tr.uid for tr in fig.data] == groups
+    assert list(fig.layout.yaxis.categoryarray) == [config.GROUP_LABELS[g] for g in groups]
+    assert list(fig.layout.yaxis.range) == [len(groups) - 0.5, -0.5]    # GROUP_ORDER reads top-down
+    for tr, g in zip(fig.data, groups):
+        d = df[(df.disasterGroup == g) & (df.damage > 0)]
+        assert set(tr.y) == {config.GROUP_LABELS[g]} and list(tr.x) == d.year.tolist()    # no circle for $0
+        assert tr.marker.sizemode == "area" and tr.marker.opacity == 1
+        assert list(tr.marker.size) == pytest.approx(d.damage.tolist())
+        assert set(tr.marker.color) == {config.GROUP_COLORS[g]}         # nothing tinted before 2024
+        assert tr.hovertemplate.endswith("<extra></extra>")
+    assert len({tr.marker.sizeref for tr in fig.data}) == 1             # one size scale for every row
+    assert max(diameters(fig).values()) == pytest.approx(D.MAX_D) and D.MAX_D < D.ROW_PX
+    assert fig.layout.showlegend is False and fig.layout.xaxis.dtick == 2 and not fig.layout.annotations
+    hurricane = "Hurricane/Tropical"
+    assert {(2017, hurricane), (2005, hurricane), (2012, hurricane)} <= labels(fig)
+    assert {g for _, g in labels(fig)} == set(groups)                   # the peak year of every type is named
+    top = df.damage.max()
+    assert f"2017<br><b>{config.fmt_money(top)}</b>" in fig.data[0].text
 
 
-def test_percent_mode_stacks_to_100(t):
+def test_percent_mode_sizes_are_shares_of_the_year(t):
     fig = D.damage_figure(frame(t, **ALL_COVID), percent=True)
-    stack = np.nansum([np.asarray(b.y, dtype=float) for b in bars(fig)], axis=0)
-    assert stack == pytest.approx(np.ones(len(stack)))
-    assert not labels(fig) and fig.layout.yaxis.tickformat == ".0%"
+    total = pd.concat([pd.Series(tr.marker.size, index=tr.x) for tr in fig.data]).groupby(level=0).sum()
+    assert total.tolist() == pytest.approx([1] * len(total))
+    assert not labels(fig) and max(diameters(fig).values()) <= D.MAX_D_SHARE + 1e-9
 
 
 def test_incomplete_years_are_tinted_and_noted(t):
     fig = D.damage_figure(frame(t, years=(2020, 2026)))
-    for b in bars(fig):
-        color = config.GROUP_COLORS[b.uid]
-        assert list(b.marker.color) == [D.tint(color) if y >= config.FUNDING_INCOMPLETE_FROM else color for y in b.x]
+    for tr in fig.data:
+        color = config.GROUP_COLORS[tr.uid]
+        assert list(tr.marker.color) == [D.tint(color) if y >= config.FUNDING_INCOMPLETE_FROM else color for y in tr.x]
     assert [a.text for a in fig.layout.annotations] == ["מימון חלקי: 2024-2026"]
-    note = dict(zip(bars(fig)[0].x, np.asarray(bars(fig)[0].customdata)[:, 3]))
+    note = {x: c[3] for tr in fig.data for x, c in zip(tr.x, tr.customdata)}
     assert (note[2023], note[2024], note[2026]) == ("", "<br>מימון חלקי", "<br>שנה חלקית, מימון חלקי")
     assert fig.layout.xaxis.dtick == 1
 
@@ -88,25 +93,15 @@ def test_tint():
     assert (D.tint("#257de0", 1), D.tint("#257de0", 0)) == ("#257de0", "#ffffff")
 
 
-def test_peak_labels_clear_taller_bars_and_each_other():
-    quiet = {y: 1.0 for y in range(2000, 2021)}
-    # 2005 hugs the taller 2004: its label slides right, off 2004's bar
-    p = D.peak_labels(synthetic({y: 1.0 for y in range(2000, 2011)} | {2004: 50, 2005: 30, 2009: 10}))
-    assert p.year.tolist() == [2004, 2005, 2009] and p.x[0] == 2004 and p.x[2] == 2009 and p.x[1] > 2005
-    # a label on the right edge next to a taller bar has nowhere to go
-    p = D.peak_labels(synthetic({y: 1.0 for y in range(2006, 2019)} | {2012: 20, 2017: 80, 2018: 9}))
-    assert p.year.tolist() == [2017, 2012]
-    # two near-equal neighbours: the second label would cover the first
-    p = D.peak_labels(synthetic(quiet | {2010: 50, 2011: 49, 2016: 5}))
-    assert p.year.tolist() == [2010, 2016] and p.disasterGroup.eq("Hurricane/Tropical").all()
-
-
-def test_peak_labels_text_and_empty():
-    one = D.peak_labels(synthetic({2000: 1, 2001: 5, 2002: 2}, groups=("Fire",)))
-    assert one.year.tolist() == [2001, 2002, 2000] and one.text[0] == "<b>$5.0B</b>"   # legend names the only group
-    two = D.peak_labels(synthetic({2000: 1, 2001: 5}))
-    assert two.text[0] == f"<b>$5.0B</b><br><span style='color:{config.INK_2}'>הוריקן וסערה טרופית</span>"
-    assert D.peak_labels(synthetic({2000: 0, 2001: 0})).empty
+def test_peak_cells():
+    def cells(df, **kw):
+        return [(df.year[i], df.disasterGroup[i]) for i in D.peak_cells(df, **kw)]
+    df = synthetic({2000: 1, 2004: 50, 2005: 30, 2009: 10})
+    h = "Hurricane/Tropical"
+    assert cells(df) == [(2004, h), (2009, h)]                          # 2005's label would cover 2004's
+    df.loc[(df.year == 2005) & (df.disasterGroup == "Flood"), "damage"] = 1e6
+    assert cells(df) == [(2004, h), (2009, h), (2005, "Flood")]         # every type's largest, however small
+    assert cells(synthetic({2000: 0, 2001: 0})) == []
 
 
 def test_damage_table(t):

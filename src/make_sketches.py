@@ -112,6 +112,17 @@ ax.set_xticks(range(0, len(py), 2), py.index[::2], fontsize=8)
 fig.colorbar(im, ax=ax, label="log10 damage ($)")
 save(fig, "v2b_year_group_heatmap.png", "2B: Year x group heatmap (T2)")
 
+fig, ax = plt.subplots(figsize=(10, 4.6))
+pg = py[[g for g in GROUPS if g in py.columns and g != "Biological"]] / B   # ex-COVID, as the default view
+for i, g in enumerate(pg.columns):
+    ax.scatter(pg.index, [i] * len(pg), s=pg[g].clip(lower=0) / pg.to_numpy().max() * 800, color=GCOL[g])
+for y in (2005, 2012, 2017):
+    ax.text(y, -0.62, f"{y}\n${pg.loc[y].iloc[0]:.0f}B", ha="center", fontsize=8)
+ax.set_yticks(range(len(pg.columns)), pg.columns, fontsize=8)
+ax.set_ylim(len(pg.columns) - 0.5, -1.3)
+ax.set_xlabel("year  (circle area = damage)")
+save(fig, "v2c_circle_matrix.png", "2C: Year x group circle matrix (T2)")
+
 # ---------- View 3: T4 + T5 ----------
 dm = d_m.groupby(["disasterGroup", "month"]).nDeclarations.sum().unstack(fill_value=0).reindex(columns=range(1, 13), fill_value=0)
 dm = dm.loc[[g for g in GROUPS if g in dm.index and g != "Biological"]]  # default view is ex-COVID
@@ -137,6 +148,18 @@ for a, g in zip(axs.flat, dm.index):
 for a in axs.flat[len(dm):]:
     a.set_visible(False)
 save(fig, "v3b_radial_small_multiples.png", "3B: Radial small multiples, Dec next to Jan (T4)")
+
+SEASONS = {"Winter": [12, 1, 2], "Spring": [3, 4, 5], "Summer": [6, 7, 8], "Autumn": [9, 10, 11]}
+fig, axs = plt.subplots(2, 4, figsize=(11, 6), sharey="row", gridspec_kw={"height_ratios": [2, 1]})
+for (name, ms), top, low in zip(SEASONS.items(), *axs):
+    top.barh(share.index, share[ms].sum(axis=1) * 100, color=[GCOL[g] for g in share.index])
+    top.set_title(name, fontsize=11); top.set_xlim(0, 90); top.tick_params(labelsize=8)
+    low.bar(range(3), mdmg[ms] / mdmg.sum() * 100, color="grey")
+    low.set_xticks(range(3), [MON[m - 1] for m in ms])
+axs[0, 0].invert_yaxis()
+axs[0, 0].set_xlabel("% of group's declarations", fontsize=8)
+axs[1, 0].set_ylabel("% of damage")
+save(fig, "v3c_season_columns.png", "3C: One column per season (T4, T5)")
 
 # ---------- View 4: T6 + T7 ----------
 st2 = st[st.state.isin(TILES)].set_index("state")
