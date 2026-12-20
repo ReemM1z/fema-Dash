@@ -115,12 +115,12 @@ save(fig, "v2b_year_group_heatmap.png", "2B: Year x group heatmap (T2)")
 fig, ax = plt.subplots(figsize=(10, 4.6))
 pg = py[[g for g in GROUPS if g in py.columns and g != "Biological"]] / B   # ex-COVID, as the default view
 for i, g in enumerate(pg.columns):
-    ax.scatter(pg.index, [i] * len(pg), s=pg[g].clip(lower=0) / pg.to_numpy().max() * 800, color=GCOL[g])
+    ax.scatter(pg.index, [i] * len(pg), s=(pg[g].clip(lower=0) / pg.to_numpy().max()) ** 0.6 * 800, color=GCOL[g])
 for y in (2005, 2012, 2017):
     ax.text(y, -0.62, f"{y}\n${pg.loc[y].iloc[0]:.0f}B", ha="center", fontsize=8)
 ax.set_yticks(range(len(pg.columns)), pg.columns, fontsize=8)
 ax.set_ylim(len(pg.columns) - 0.5, -1.3)
-ax.set_xlabel("year  (circle area = damage)")
+ax.set_xlabel("year  (circle size = damage, softened scale + size key)")
 save(fig, "v2c_circle_matrix.png", "2C: Year x group circle matrix (T2)")
 
 # ---------- View 3: T4 + T5 ----------
