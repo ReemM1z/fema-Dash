@@ -2,7 +2,6 @@
 
 Run from the project root: python -m pytest tests/test_damage_types.py -q
 """
-import numpy as np
 import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
@@ -55,13 +54,13 @@ def test_default_figure(t):
     assert list(fig.layout.yaxis.range) == [len(groups) - 0.5, -0.5]    # GROUP_ORDER reads top-down
     for tr, g in zip(fig.data, groups):
         d = df[(df.disasterGroup == g) & (df.damage > 0)]
-        assert set(tr.y) == {config.GROUP_LABELS[g]} and list(tr.x) == d.year.tolist()    # no circle for $0
+        assert set(tr.y) == {config.GROUP_LABELS[g]} and sorted(tr.x) == d.year.tolist()    # no circle for $0
         assert tr.marker.sizemode == "area" and tr.marker.opacity == 1
-        assert list(tr.marker.size) == pytest.approx(d.damage.tolist())
+        assert list(tr.marker.size) == pytest.approx(sorted(d.damage, reverse=True))    # small ones on top
         assert set(tr.marker.color) == {config.GROUP_COLORS[g]}         # nothing tinted before 2024
         assert tr.hovertemplate.endswith("<extra></extra>")
     assert len({tr.marker.sizeref for tr in fig.data}) == 1             # one size scale for every row
-    assert max(diameters(fig).values()) == pytest.approx(D.MAX_D) and D.MAX_D < D.ROW_PX
+    assert max(diameters(fig).values()) == pytest.approx(D.MAX_D) and D.MAX_D + D.LABEL_PX <= D.ROW_PX
     assert fig.layout.showlegend is False and fig.layout.xaxis.dtick == 2 and not fig.layout.annotations
     hurricane = "Hurricane/Tropical"
     assert {(2017, hurricane), (2005, hurricane), (2012, hurricane)} <= labels(fig)
@@ -137,6 +136,7 @@ def test_render(kw, charts):
     assert ("הקורונה כלולה" in notes) == ("include_covid" in kw)
     assert ("עדיין מקבלים מימון" in notes) == (years[1] >= config.FUNDING_INCOMPLETE_FROM)
     assert ("11 בספטמבר" in notes) == (years[0] <= 2001 and "groups" not in kw)
+    assert "מוצג כנקודה בגודל קבוע" in notes                             # the size floor is stated
     radio = at.radio(key="damage_mode")
     assert radio.options == D.MODES and radio.value == D.MODES[0]
     radio.set_value(D.MODES[1]).run(timeout=180)
