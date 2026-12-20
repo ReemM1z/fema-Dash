@@ -5,7 +5,6 @@ Plotly text is LTR: a line that mixes Hebrew with "$1.2B" puts the money first (
 as "label $1.2B"); lines with plain numbers or % put the Hebrew first.
 """
 import numpy as np
-import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
@@ -15,8 +14,10 @@ from dashboard.data import damage_by_year_group
 
 MODES = ["סכום ($)", "אחוז מהנזק השנתי"]
 INCOMPLETE_OPACITY = 0.4   # years from FUNDING_INCOMPLETE_FROM on: their color at this opacity over white
-ROW_PX = 68                  # holds the largest circle and the two label lines over it
+LABEL_PX = 30                # the two label lines over a circle
 MAX_D, MAX_D_SHARE = 52, 34  # largest circle; shares are often large in neighbouring years, so about one column wide
+MIN_D = 3                    # smaller circles would be invisible; the caption states the limit
+ROW_PX = MAX_D + LABEL_PX + 2  # a label fits between two largest circles, one above the other
 MARGIN_T, MARGIN_B = 30, 60
 TOTAL_COL = "נזק כולל בשנה"
 
@@ -87,10 +88,11 @@ def damage_figure(df, percent=False):
     sizeref = 2 / MAX_D_SHARE ** 2 if percent else 2 * df.damage.max() / MAX_D ** 2
     fig = go.Figure()
     for g in groups:
-        d = df[(df.disasterGroup == g) & (df.damage > 0)]
+        # largest first, so a big circle never hides its small neighbours
+        d = df[(df.disasterGroup == g) & (df.damage > 0)].sort_values("damage", ascending=False)
         fig.add_scatter(
             x=d.year, y=[GROUP_LABELS[g]] * len(d), name=GROUP_LABELS[g], uid=g, mode="markers+text",
-            marker=dict(size=d["size"], sizemode="area", sizeref=sizeref, sizemin=1.5, opacity=1,
+            marker=dict(size=d["size"], sizemode="area", sizeref=sizeref, sizemin=MIN_D / 2, opacity=1,
                         color=np.where(d.year >= FUNDING_INCOMPLETE_FROM, tint(GROUP_COLORS[g]), GROUP_COLORS[g]),
                         line=dict(color=SURFACE, width=1)),
             text=d.label, textposition="top center", textfont=dict(size=12, color=INK), cliponaxis=False,
@@ -150,8 +152,10 @@ def render(t, f):
         st.caption("  \n".join(notes))
     percent = st.radio("הצגת הנזק", MODES, horizontal=True, key="damage_mode") == MODES[1]
     unit = f"דולרים של {CPI_BASE_YEAR}" if f.real_dollars else "דולרים נומינליים"
-    st.caption("שטח העיגול הוא החלק של סוג האסון בנזק של אותה שנה. עיגול בגודל מלא: 100%." if percent else
-               f"שטח העיגול יחסי לנזק המוערך ({unit}). העיגול הגדול ביותר: {money_cell(df.damage.max())}."
+    st.caption("שטח העיגול הוא החלק של סוג האסון בנזק של אותה שנה. עיגול בגודל מלא: 100%. "
+               f"חלק קטן מ-{(MIN_D / MAX_D_SHARE) ** 2:.1%} מוצג כנקודה בגודל קבוע." if percent else
+               f"שטח העיגול יחסי לנזק המוערך ({unit}). העיגול הגדול ביותר: {money_cell(df.damage.max())}. "
+               f"נזק קטן מ-{money_cell(df.damage.max() * (MIN_D / MAX_D) ** 2)} מוצג כנקודה בגודל קבוע."
                .replace("$", "\\$"))
     st.plotly_chart(damage_figure(df, percent), use_container_width=True, theme=None, key="damage_chart")
     if df[(df.year == 2001) & (df.disasterGroup == "Fire")].damage.sum() > 1e9:  # DR-1391-NY, filed as Fire
