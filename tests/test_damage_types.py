@@ -29,14 +29,15 @@ def frame(t, **kw):
     return damage_by_year_group(t, Filters(**kw))
 
 
+def rows(fig):
+    """The disaster-type rows; the last trace is the size key."""
+    assert fig.data[-1].uid == "size key"
+    return fig.data[:-1]
+
+
 def labels(fig):
     """(year, group) of every labelled circle."""
-    return {(x, tr.uid) for tr in fig.data for x, text in zip(tr.x, tr.text) if text}
-
-
-def diameters(fig):
-    """Largest circle per group, px (Plotly's area rule: size = sizeref * d^2 / 2)."""
-    return {tr.uid: (2 * max(tr.marker.size) / tr.marker.sizeref) ** 0.5 for tr in fig.data}
+    return {(x, tr.uid) for tr in rows(fig) for x, text in zip(tr.x, tr.text) if text}
 
 
 def synthetic(totals, groups=("Hurricane/Tropical", "Flood")):
@@ -49,19 +50,18 @@ def test_default_figure(t):
     df = frame(t)
     fig = D.damage_figure(df)
     groups = [g for g in config.GROUP_ORDER if g in set(df.disasterGroup)]
-    assert [tr.uid for tr in fig.data] == groups
+    assert [tr.uid for tr in rows(fig)] == groups
     assert list(fig.layout.yaxis.categoryarray) == [config.GROUP_LABELS[g] for g in groups]
     assert list(fig.layout.yaxis.range) == [len(groups) - 0.5, -0.5]    # GROUP_ORDER reads top-down
-    for tr, g in zip(fig.data, groups):
+    for tr, g in zip(rows(fig), groups):
         d = df[(df.disasterGroup == g) & (df.damage > 0)]
         assert set(tr.y) == {config.GROUP_LABELS[g]} and sorted(tr.x) == d.year.tolist()    # no circle for $0
-        assert tr.marker.sizemode == "area" and tr.marker.opacity == 1
-        assert list(tr.marker.size) == pytest.approx(sorted(d.damage, reverse=True))    # small ones on top
+        sizes = [D.diameter(v, df.damage.max()) for v in sorted(d.damage, reverse=True)]
+        assert list(tr.marker.size) == pytest.approx(sizes) and tr.marker.opacity == 1    # small ones on top
         assert set(tr.marker.color) == {config.GROUP_COLORS[g]}         # nothing tinted before 2024
         assert tr.hovertemplate.endswith("<extra></extra>")
-    assert len({tr.marker.sizeref for tr in fig.data}) == 1             # one size scale for every row
-    assert max(diameters(fig).values()) == pytest.approx(D.MAX_D) and D.MAX_D + D.LABEL_PX <= D.ROW_PX
-    assert fig.layout.showlegend is False and fig.layout.xaxis.dtick == 2 and not fig.layout.annotations
+    assert max(max(tr.marker.size) for tr in rows(fig)) == pytest.approx(D.MAX_D) and D.MAX_D + D.LABEL_PX <= D.ROW_PX
+    assert fig.layout.showlegend is False and fig.layout.xaxis.dtick == 2 and len(fig.layout.annotations) == 1    # the key title
     hurricane = "Hurricane/Tropical"
     assert {(2017, hurricane), (2005, hurricane), (2012, hurricane)} <= labels(fig)
     assert {g for _, g in labels(fig)} == set(groups)                   # the peak year of every type is named
@@ -71,18 +71,28 @@ def test_default_figure(t):
 
 def test_percent_mode_sizes_are_shares_of_the_year(t):
     fig = D.damage_figure(frame(t, **ALL_COVID), percent=True)
-    total = pd.concat([pd.Series(tr.marker.size, index=tr.x) for tr in fig.data]).groupby(level=0).sum()
-    assert total.tolist() == pytest.approx([1] * len(total))
-    assert not labels(fig) and max(diameters(fig).values()) <= D.MAX_D_SHARE + 1e-9
+    area = pd.concat([pd.Series(tr.marker.size, index=tr.x) for tr in rows(fig)]) ** 2 / D.MAX_D_SHARE ** 2
+    total = area.groupby(level=0).sum()
+    assert total.between(1 - 1e-9, 1.05).all()                          # areas add up to 100% (a bit over: MIN_D)
+    assert not labels(fig) and list(fig.data[-1].text) == ["100%", "50%", "25%", "10%"]
+
+
+def test_sizes_and_key():
+    top = 110e9
+    assert D.diameter(top, top) == D.MAX_D and D.diameter(1e6, top) == D.MIN_D
+    assert D.diameter(568e6, top) > 2.5 * D.diameter(11e6, top)         # the small damages can be told apart
+    assert D.diameter(top, top) > 2 * D.diameter(5e9, top)              # ... and the jumps still stand out
+    assert D.size_key(top)[1] == ["$100B", "$10B", "$1B", "$100M"]
+    assert D.size_key(132e6)[1] == ["$100M", "$10M", "$1M", "$100K"]
 
 
 def test_incomplete_years_are_tinted_and_noted(t):
     fig = D.damage_figure(frame(t, years=(2020, 2026)))
-    for tr in fig.data:
+    for tr in rows(fig):
         color = config.GROUP_COLORS[tr.uid]
         assert list(tr.marker.color) == [D.tint(color) if y >= config.FUNDING_INCOMPLETE_FROM else color for y in tr.x]
-    assert [a.text for a in fig.layout.annotations] == ["מימון חלקי: 2024-2026"]
-    note = {x: c[3] for tr in fig.data for x, c in zip(tr.x, tr.customdata)}
+    assert [a.text for a in fig.layout.annotations][1:] == ["מימון חלקי: 2024-2026"]
+    note = {x: c[3] for tr in rows(fig) for x, c in zip(tr.x, tr.customdata)}
     assert (note[2023], note[2024], note[2026]) == ("", "<br>מימון חלקי", "<br>שנה חלקית, מימון חלקי")
     assert fig.layout.xaxis.dtick == 1
 
