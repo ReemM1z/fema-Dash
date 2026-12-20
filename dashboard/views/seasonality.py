@@ -1,34 +1,31 @@
-"""View 3 - seasonality (T4, T5), alternative 3A: month x disaster-group heatmap over month damage bars,
-one figure with a shared month axis so every heatmap column sits exactly above its bar."""
-import numpy as np
+"""View 3 - seasonality (T4, T5): one column per season. Top: share of each disaster type's declarations in the season.
+Bottom: damage in the season's three months. (Report 3.6: replaced the month heatmap of 3A, whose January-December
+axis cut the winter in two.)"""
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
 
-from dashboard.config import (AXIS, DAMAGE_COLOR, FUNDING_INCOMPLETE_FROM, GROUP_LABELS, GROUP_ORDER, INK, INK_2,
-                              MONEY_FROM, MONTHS_HE, PARTIAL_YEAR, SEQUENTIAL_HEAT, SURFACE, base_layout, finding, fmt_money,
-                              style_axes)
+from dashboard.config import (AXIS, DAMAGE_COLOR, FUNDING_INCOMPLETE_FROM, GROUP_COLORS, GROUP_LABELS, GROUP_ORDER, INK,
+                              INK_2, MONEY_FROM, MONTHS_HE, PARTIAL_YEAR, SURFACE, base_layout, finding, fmt_money, style_axes)
 from dashboard.data import monthly_damage, monthly_declaration_share
 
 MONTHS_FULL = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני",
                "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"]
-HEAT_ROW_PX, BAR_PX, GAP_PX, MARGIN_T, MARGIN_B = 34, 140, 56, 56, 30
-HEAT_MIN_PX = 4 * HEAT_ROW_PX  # 1-3 rows still hold the colorbar: title + a bar with 4 ticks (shorter -> plotly throws)
-ZMAX_CAP = 0.4     # heatmap color tops out here
-TITLES = ["חלק ההכרזות של כל סוג אסון לפי חודש (כל שורה = 100%)", "חלק מהנזק לפי חודש (כל העמודות יחד = 100%)"]
+SEASONS = {"חורף": [12, 1, 2], "אביב": [3, 4, 5], "קיץ": [6, 7, 8], "סתיו": [9, 10, 11]}   # meteorological seasons
+ROW_PX, BAR_PX, GAP_PX, MARGIN_T, MARGIN_B = 34, 150, 56, 78, 50
+TITLES = ["חלק ההכרזות של כל סוג אסון בכל עונה (כל שורה = 100%)", "חלק מהנזק לפי חודש (12 החודשים יחד = 100%)"]
 
 EXPLANATION = """
-**מה רואים.** למעלה מפת חום: כל שורה היא סוג אסון, וכל תא מראה כמה אחוזים מההכרזות של הסוג היו על אירועים
-שהתחילו באותו חודש. כל שורה מסתכמת ל-100%, כך שגם סוג נדיר מציג את הדפוס העונתי שלו. ככל שהתא כהה יותר, הסוג
-נפוץ יותר באותו חודש, והאחוז מופיע רק בחודש השיא של כל סוג. למטה, כל עמודה מראה כמה אחוזים מהנזק בשנים
-הנבחרות נגרמו באסונות שהתחילו באותו חודש.
+**מה רואים.** כל טור הוא עונה. למעלה, אורך העמודה הוא אחוז ההכרזות של סוג האסון על אירועים שהתחילו באותה עונה.
+כל שורה מסתכמת ל-100% לאורך ארבע העונות, כך שגם סוג נדיר מציג את הדפוס שלו, והאחוז המודגש הוא עונת השיא של הסוג.
+למטה, כל עמודה היא חלקו של חודש אחד בנזק של השנים הנבחרות, ומתחת לכל עונה כתוב הסכום שלה.
 
-**שאלות.** באילו חודשים מרוכז כל סוג אסון, ובמה הדפוסים שונים זה מזה? באילו חודשים נגרם רוב הנזק,
+**שאלות.** באיזו עונה מרוכז כל סוג אסון, ובמה הדפוסים שונים זה מזה? באילו חודשים נגרם רוב הנזק,
 ואיזה חלק ממנו מרוכז בהם?
 
-**איך לקרוא.** החודש הוא חודש תחילת האירוע. ציר החודשים מעגלי: דצמבר צמוד לינואר, ולכן עונת החורף מופיעה בשני
-קצותיו. כל עמודת נזק עומדת בדיוק מתחת לאותו חודש במפת החום. מעבר עם העכבר על תא או עמודה מציג ערכים מדויקים.
+**איך לקרוא.** קריאה לאורך שורה מראה מתי סוג אסון אחד פוגע, וקריאה במורד טור מראה אילו סוגים אופייניים לעונה.
+העונה נקבעת לפי חודש תחילת האירוע. מעבר עם העכבר על עמודה מציג ערכים מדויקים.
 """
 
 
@@ -37,57 +34,63 @@ def rtl(text):
     return "<br>".join(f"‫{line}‬" for line in text.split("<br>"))
 
 
+def season_share(ms):
+    """monthly_declaration_share -> (share, nDeclarations), each disasterGroup x season."""
+    season = ms.month.map({m: s for s, months in SEASONS.items() for m in months})
+    wide = ms.groupby(["disasterGroup", season])[["share", "nDeclarations"]].sum().unstack()
+    groups = [g for g in GROUP_ORDER if g in wide.index]
+    return wide.share.loc[groups, list(SEASONS)], wide.nDeclarations.loc[groups, list(SEASONS)]
+
+
 def seasonality_figure(ms, md=None):
-    """ms = monthly_declaration_share (non-empty) -> heatmap; md = monthly_damage -> bars below it,
-    or None to draw the heatmap alone (no money in the filter)."""
-    groups = [g for g in GROUP_ORDER if g in set(ms.disasterGroup)]
-    share = ms.pivot(index="disasterGroup", columns="month", values="share").loc[groups]
-    count = ms.pivot(index="disasterGroup", columns="month", values="nDeclarations").loc[groups]
-    total = count.sum(axis=1).to_numpy()
-    peaks = share.where(share.eq(share.max(axis=1), axis=0)).map(lambda v: f"{v:.0%}" if v == v else "")
-    zmax, ticks = float(share.to_numpy().max()), {}
-    if zmax > ZMAX_CAP:   # a one-month row (COVID: 100% January) would wash every other row out; peaks keep the value
-        zmax = ZMAX_CAP
-        ticks = dict(tickvals=[0, ZMAX_CAP / 2, ZMAX_CAP], ticktext=["0%", f"{ZMAX_CAP / 2:.0%}", f"{ZMAX_CAP:.0%}+"])
-
-    heights = [max(HEAT_ROW_PX * len(groups), HEAT_MIN_PX)] + ([BAR_PX] if md is not None else [])
+    """ms = monthly_declaration_share (non-empty) -> bars per type in four season columns; md = monthly_damage ->
+    the season's three months below them, or None to draw the top row alone (no money in the filter)."""
+    share, count = season_share(ms)
+    total, best = count.sum(axis=1), share.max(axis=1)
+    heights = [ROW_PX * len(share)] + ([BAR_PX] if md is not None else [])
     paper = sum(heights) + GAP_PX * (len(heights) - 1)
-    fig = make_subplots(rows=len(heights), cols=1, shared_xaxes=True, row_heights=heights,
-                        vertical_spacing=GAP_PX / paper)   # = GAP_PX in pixels with 2 rows
-    fig.add_trace(go.Heatmap(
-        x=MONTHS_HE, y=[rtl(GROUP_LABELS[g]) for g in groups], z=share.to_numpy(),
-        zmin=0, zmax=zmax, colorscale=SEQUENTIAL_HEAT, xgap=2, ygap=2,
-        text=peaks.to_numpy(), texttemplate="%{text}", textfont=dict(size=12),
-        customdata=np.dstack([count.to_numpy(), np.repeat(total[:, None], 12, axis=1)]),
-        hovertemplate=rtl("<b>%{y}</b><br>חודש: %{x}<br>חלק מההכרזות של הסוג: %{z:.1%}"
-                          "<br>הכרזות בחודש: %{customdata[0]:,} מתוך %{customdata[1]:,}") + "<extra></extra>",
-        # the blank last title line keeps the top tick label off the title; ypad=0 spans the bar over the rows
-        colorbar=dict(title=dict(text=rtl("% מההכרזות<br>של הסוג") + "<br>&nbsp;", side="top",
-                                 font=dict(size=12, color=INK_2)),
-                      tickformat=".0%", nticks=4, thickness=12, outlinewidth=0, tickfont=dict(color=INK_2),
-                      lenmode="pixels", len=heights[0], y=1, yanchor="top", ypad=0, **ticks)), row=1, col=1)
-    if md is not None:
-        top = md.share.max()
+    fig = make_subplots(rows=len(heights), cols=4, shared_yaxes=True, row_heights=heights, horizontal_spacing=0.02,
+                        vertical_spacing=GAP_PX / paper if md is not None else 0)
+    for col, (season, months) in enumerate(SEASONS.items(), 1):
+        s = share[season]
         fig.add_trace(go.Bar(
-            x=MONTHS_HE, y=md.share, width=0.36, marker=dict(color=DAMAGE_COLOR, cornerradius=4),
-            text=[f"{s:.0%}" if s == top else "" for s in md.share], textposition="outside", cliponaxis=False,
-            constraintext="none", textfont=dict(color=INK_2), customdata=[fmt_money(v) for v in md.damage], showlegend=False,
-            hovertemplate=rtl("<b>%{x}</b><br>חלק מהנזק: %{y:.1%}<br>נזק: %{customdata}") + "<extra></extra>"),
-            row=2, col=1)
-        fig.update_yaxes(tickformat=".0%", nticks=4, range=[min(0, md.share.min()), top * 1.2], row=2, col=1)
-        fig.update_xaxes(showline=True, row=2, col=1)
+            x=s, y=[rtl(GROUP_LABELS[g]) for g in s.index], orientation="h", width=0.6, showlegend=False,
+            marker=dict(color=[GROUP_COLORS[g] for g in s.index], cornerradius=4),
+            text=[f"<b>{v:.0%}</b>" if v == best[g] else f"{v:.0%}" for g, v in s.items()],
+            textposition="outside", cliponaxis=False, constraintext="none", textfont=dict(color=INK),
+            customdata=list(zip(count[season], total)),
+            hovertemplate=rtl(f"<b>%{{y}}</b><br>עונה: {season}<br>חלק מההכרזות של הסוג: %{{x:.1%}}"
+                              "<br>הכרזות בעונה: %{customdata[0]:,} מתוך %{customdata[1]:,}") + "<extra></extra>"),
+            row=1, col=col)
+        fig.add_annotation(text=rtl(f"<b>{season}</b>") + f"<br><span style='color:{INK_2}'>"
+                           + rtl(f"{MONTHS_HE[months[0] - 1]}–{MONTHS_HE[months[-1] - 1]}") + "</span>",
+                           x=0.5, xref=f"x{col if col > 1 else ''} domain", y=1, yref="paper", yanchor="bottom",
+                           showarrow=False, font=dict(size=13, color=INK))
+        if md is not None:
+            d = md.set_index("month").loc[months]
+            fig.add_trace(go.Bar(
+                x=[MONTHS_HE[m - 1] for m in months], y=d.share, width=0.5, showlegend=False,
+                marker=dict(color=DAMAGE_COLOR, cornerradius=4), text=[f"{v:.0%}" for v in d.share],
+                textposition="outside", cliponaxis=False, constraintext="none", textfont=dict(color=INK_2),
+                customdata=[fmt_money(v) for v in d.damage],
+                hovertemplate=rtl("<b>%{x}</b><br>חלק מהנזק: %{y:.1%}<br>נזק: %{customdata}") + "<extra></extra>"),
+                row=2, col=col)
+            fig.update_xaxes(title=dict(text=rtl(f"{season}: <b>{d.share.sum():.0%}</b> מהנזק"),
+                                        font=dict(size=13, color=INK)), row=2, col=col)
 
-    for r in range(len(heights)):   # panel titles, right-aligned for Hebrew reading; row 1 clears the top month labels
+    for r in range(len(heights)):   # panel titles, right-aligned for Hebrew reading; row 1 clears the season names
         fig.add_annotation(text=rtl(TITLES[r]), showarrow=False, font=dict(size=13, color=INK),
-                           x=1, xref="paper", xanchor="right", yanchor="bottom", yshift=6 if r else 26,
-                           y=fig.layout[f"yaxis{r + 1 if r else ''}"].domain[1], yref="paper")
+                           x=1, xref="paper", xanchor="right", yanchor="bottom", yshift=20 if r else 48,
+                           y=fig.layout[f"yaxis{5 if r else ''}"].domain[1], yref="paper")
     fig.update_layout(base_layout(height=paper + MARGIN_T + MARGIN_B, margin=dict(l=10, r=10, t=MARGIN_T, b=MARGIN_B),
                                   dragmode=False))
     fig.update_layout(hoverlabel=dict(bgcolor=SURFACE, bordercolor=AXIS, font_color=INK, align="right"))
     style_axes(fig)
-    fig.update_xaxes(type="category", categoryorder="array", categoryarray=MONTHS_HE, showgrid=False, ticks="")
-    fig.update_xaxes(side="top", showticklabels=True, row=1, col=1)
-    fig.update_yaxes(autorange="reversed", showgrid=False, ticks="", tickfont_color=INK, row=1, col=1)
+    fig.update_xaxes(range=[0, best.max() * 1.25], showgrid=False, showticklabels=False, row=1)   # room for the labels
+    fig.update_yaxes(autorange="reversed", showgrid=False, showline=True, ticks="", tickfont_color=INK, row=1)
+    if md is not None:
+        fig.update_xaxes(showline=True, showgrid=False, ticks="", row=2)
+        fig.update_yaxes(tickformat=".0%", nticks=4, range=[min(0, md.share.min()), md.share.max() * 1.2], row=2)
     return fig
 
 
@@ -113,16 +116,16 @@ def render(t, f):
     md = monthly_damage(t, f)
     has_money = f.years[1] >= MONEY_FROM and md.damage.sum() > 0
     if not has_money:
-        st.info(f"נתוני הנזק מתחילים ב-{MONEY_FROM}, ולכן מוצגת רק מפת ההכרזות. כדי לראות גם את הנזק, "
+        st.info(f"נתוני הנזק מתחילים ב-{MONEY_FROM}, ולכן מוצגות רק ההכרזות. כדי לראות גם את הנזק, "
                 f"בחרו טווח שמגיע לפחות עד {MONEY_FROM}." if f.years[1] < MONEY_FROM else
-                "אין נתוני נזק לבחירה הזו (להכרזות FM אין כספי PA), ולכן מוצגת רק מפת ההכרזות.")
+                "אין נתוני נזק לבחירה הזו (להכרזות FM אין כספי PA), ולכן מוצגות רק ההכרזות.")
     notes = []
     if "Biological" in set(ms.disasterGroup):
-        notes.append("כל הכרזות הקורונה רשומות כאירוע שהתחיל בינואר 2020, ולכן שורת הקורונה מרוכזת כולה בינואר "
+        notes.append("כל הכרזות הקורונה רשומות כאירוע שהתחיל בינואר 2020, ולכן שורת הקורונה מרוכזת כולה בחורף "
                      "ועמודת הנזק של ינואר קופצת.")
     if has_money and f.years[0] < MONEY_FROM:
         notes.append(f"עמודות הנזק מתחילות ב-{MONEY_FROM}, כי לפני כן כמעט אין נתוני כסף. "
-                     "מפת ההכרזות מכסה את כל הטווח.")
+                     "חלק ההכרזות מכסה את כל הטווח.")
     if has_money and f.years[1] >= FUNDING_INCOMPLETE_FROM:
         notes.append(f"אסונות מ-{FUNDING_INCOMPLETE_FROM} ואילך עדיין מקבלים מימון, ולכן הנזק שלהם עוד יגדל.")
     if f.years[1] == PARTIAL_YEAR:

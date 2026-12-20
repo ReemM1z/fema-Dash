@@ -46,7 +46,9 @@ def test_seasonality():
     text = C.FINDINGS["seasonality"]
     assert sorted(damage.nlargest(3).index) == [8, 9, 10] and text.startswith(pct(damage[[8, 9, 10]].sum()))
     assert f"בדצמבר–פברואר ({pct(decl.loc['Winter', [12, 1, 2]].sum())})" in text
-    assert decl.loc["Flood"].idxmax() == 4 and f"באפריל ({pct(decl.loc['Flood', 4])})" in text
+    seasons = {"חורף": [12, 1, 2], "אביב": [3, 4, 5], "קיץ": [6, 7, 8], "סתיו": [9, 10, 11]}
+    flood = {s: decl.loc["Flood", months].sum() for s, months in seasons.items()}
+    assert max(flood, key=flood.get) == "אביב" and f"באביב ({pct(flood['אביב'])})" in text
 
 
 def test_geography():

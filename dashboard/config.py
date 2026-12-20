@@ -55,9 +55,6 @@ SELECTION_FILL = "rgba(25,25,25,0.06)"     # shaded selected-year band: neutral,
 _BLUE_STEPS = ["#cce3fd", "#b6d5f8", "#9dc8f7", "#84b9f3", "#6aabf1", "#519ced", "#338ced",
                "#257de0", "#2370cd", "#1b64be", "#1757ac", "#0f4a96", "#0e3d7e"]
 SEQUENTIAL_BLUE = [[i / (len(_BLUE_STEPS) - 1), c] for i, c in enumerate(_BLUE_STEPS)]
-# Heatmap scale: starts at near-white so a 0% cell reads as empty, then the same blue ramp.
-_HEAT_STEPS = ["#f7fbff"] + _BLUE_STEPS
-SEQUENTIAL_HEAT = [[i / (len(_HEAT_STEPS) - 1), c] for i, c in enumerate(_HEAT_STEPS)]
 # Diverging: red = below the median, gray = the median, blue = above (equal steps per arm).
 DIVERGING_RED_BLUE = [[0.0, "#b3262a"], [0.25, "#ec8a8a"], [0.5, "#efefef"],
                       [0.75, "#84b9f3"], [1.0, "#1757ac"]]
@@ -118,7 +115,7 @@ FINDINGS = {
     "damage_types": "הוריקנים וסערות טרופיות אחראים ל-73% מהנזק. שלוש שנות שיא, 2005, 2012 ו-2017, מרכזות 60% "
                     "ממנו, ובכל אחת מהן לפחות 96% מהנזק הוא מהוריקנים.",
     "seasonality": "81% מהנזק נגרם באסונות שהתחילו באוגוסט–אוקטובר, עונת ההוריקנים. הכרזות החורף מרוכזות "
-                   "בדצמבר–פברואר (81%), והשיטפונות מגיעים לשיא באפריל (18%).",
+                   "בדצמבר–פברואר (81%), והשיטפונות מגיעים לשיא באביב (47%).",
     "geography": "פוארטו ריקו, לואיזיאנה וניו יורק קיבלו יחד 50% מהמימון הפדרלי. מתוך 2,557 מחוזות עם יחס מימון "
                  "מחושב, 543 חורגים מהחציון (73%) ביותר מ-10 נקודות אחוז.",
 }

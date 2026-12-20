@@ -38,59 +38,55 @@ def test_rtl_wraps_every_line():
     assert S.rtl("א<br>ב") == "\u202bא\u202c<br>\u202bב\u202c"
 
 
+def test_seasons_cover_the_year_once():
+    assert sorted(m for months in S.SEASONS.values() for m in months) == list(range(1, 13))
+    assert S.SEASONS["חורף"] == [12, 1, 2]                              # the winter is not cut in two
+
+
 def test_default_figure(t):
     ms, md = inputs(t)
     fig = S.seasonality_figure(ms, md)
-    heat, bars = fig.data
-    assert (heat.type, bars.type) == ("heatmap", "bar")
+    top, bottom = fig.data[::2], fig.data[1::2]
     groups = [g for g in config.GROUP_ORDER if g in set(ms.disasterGroup)]
-    assert [plain(y) for y in heat.y] == [config.GROUP_LABELS[g] for g in groups]
+    assert len(top) == len(bottom) == 4 and {tr.type for tr in fig.data} == {"bar"}
+    for tr in top:
+        assert [plain(y) for y in tr.y] == [config.GROUP_LABELS[g] for g in groups] and tr.orientation == "h"
+        assert list(tr.marker.color) == [config.GROUP_COLORS[g] for g in groups]
     assert fig.layout.yaxis.autorange == "reversed"                     # GROUP_ORDER reads top-down
-    assert list(heat.x) == list(bars.x) == config.MONTHS_HE
-    assert fig.layout.xaxis.matches == "x2"                             # each column sits above its bar
-    z = pd.DataFrame(heat.z)
-    assert z.sum(axis=1).tolist() == pytest.approx([1] * len(groups))   # row-normalised
-    assert [list(c) for c in heat.colorscale] == [list(c) for c in config.SEQUENTIAL_HEAT]
-    assert heat.colorscale[0][1] == "#f7fbff"                                  # 0% reads as empty (near-white)
-    assert heat.zmin == 0 and heat.zmax == pytest.approx(z.to_numpy().max()) and heat.colorbar.ticktext is None
-    assert bars.marker.color == config.DAMAGE_COLOR
-    assert bars.y.tolist() == pytest.approx(md.share.tolist())
+    x = pd.DataFrame([tr.x for tr in top], columns=groups)
+    assert x.sum().tolist() == pytest.approx([1] * len(groups))         # each type adds up to 100% over the seasons
+    winter = ms[(ms.disasterGroup == "Winter") & ms.month.isin([12, 1, 2])].share.sum()
+    assert x.loc[0, "Winter"] == pytest.approx(winter) and x["Winter"].idxmax() == 0
+    assert len({tuple(fig.layout[f"xaxis{i}"].range) for i in ("", 2, 3, 4)}) == 1    # one length scale
+    months = [m for season in S.SEASONS.values() for m in season]
+    assert [m for tr in bottom for m in tr.x] == [config.MONTHS_HE[m - 1] for m in months]
+    assert [v for tr in bottom for v in tr.y] == pytest.approx(md.set_index("month").share[months].tolist())
+    assert {tr.marker.color for tr in bottom} == {config.DAMAGE_COLOR}
     assert all(tr.hovertemplate.endswith("<extra></extra>") for tr in fig.data)
-    assert fig.layout.height == len(groups) * S.HEAT_ROW_PX + S.GAP_PX + S.BAR_PX + S.MARGIN_T + S.MARGIN_B
+    autumn = md[md.month.isin([9, 10, 11])].share.sum()
+    assert f"<b>{autumn:.0%}</b>" in fig.layout.xaxis8.title.text       # the season's total under its months
+    assert fig.layout.height == len(groups) * S.ROW_PX + S.GAP_PX + S.BAR_PX + S.MARGIN_T + S.MARGIN_B
 
 
-def test_selective_labels(t):
+def test_only_the_peak_season_is_bold(t):
     ms, md = inputs(t)
-    fig = S.seasonality_figure(ms, md)
-    heat, bars = fig.data
-    z, text = pd.DataFrame(heat.z), pd.DataFrame(heat.text)
-    labelled = text.ne("")
-    assert labelled.equals(z.eq(z.max(axis=1), axis=0))                 # only each row's peak month
-    assert [t for t in bars.text if t] == ["47%"] and bars.text[8] == "47%"   # September, the damage peak
-
-
-def test_covid_row_does_not_wash_out_the_scale(t):
-    ms, md = inputs(t, **ALL_COVID)
-    heat = S.seasonality_figure(ms, md).data[0]
-    assert heat.zmax == S.ZMAX_CAP and list(heat.colorbar.ticktext) == ["0%", "20%", "40%+"]
-    bio = [plain(y) for y in heat.y].index(config.GROUP_LABELS["Biological"])
-    assert heat.text[bio][0] == "100%"                                  # the clipped cell still shows its value
+    share, _ = S.season_share(ms)
+    text = pd.DataFrame([tr.text for tr in S.seasonality_figure(ms, md).data[::2]], columns=share.index).T
+    bold = text.apply(lambda c: c.str.startswith("<b>")).to_numpy()
+    assert (bold == share.eq(share.max(axis=1), axis=0).to_numpy()).all()
 
 
 @pytest.mark.parametrize("kw", [dict(years=(1960, 1980)), dict(decl_types=("FM",)), dict(groups=("Fire",)),
                                 dict(groups=("Biological",), include_covid=True)])
-def test_heatmap_only_and_few_rows(t, kw):
+def test_no_money_and_few_rows(t, kw):
     ms, md = inputs(t, **kw)
     has_money = md.damage.sum() > 0
     fig = S.seasonality_figure(ms, md if has_money else None)
-    assert len(fig.data) == 1 + has_money and ("yaxis2" in fig.layout.to_plotly_json()) == has_money
-    assert fig.layout.xaxis.side == "top" and fig.layout.xaxis.showticklabels   # months stay labelled
-    heat_px = max(len(fig.data[0].y) * S.HEAT_ROW_PX, S.HEAT_MIN_PX)
-    paper = heat_px + has_money * (S.GAP_PX + S.BAR_PX)
+    assert len(fig.data) == 4 * (1 + has_money) and ("yaxis5" in fig.layout.to_plotly_json()) == has_money
+    names = " ".join(a.text for a in fig.layout.annotations)
+    assert all(season in names for season in S.SEASONS)                 # the columns stay named
+    paper = len(fig.data[0].y) * S.ROW_PX + has_money * (S.GAP_PX + S.BAR_PX)
     assert fig.layout.height == paper + S.MARGIN_T + S.MARGIN_B
-    domain = fig.layout.yaxis.domain                                     # the colorbar spans the rows exactly
-    assert (domain[1] - domain[0]) * paper == pytest.approx(heat_px) == fig.data[0].colorbar.len
-    assert fig.data[0].colorbar.ypad == 0 and fig.data[0].colorbar.y == 1 == domain[1]
 
 
 def test_damage_summary():
@@ -109,7 +105,7 @@ def test_damage_summary():
     (ALL_COVID, 1, 0, 2),
     (dict(groups=("Flood",)), 1, 0, 2),
     (dict(years=(2024, 2026)), 1, 0, 2),
-    (dict(years=(1960, 1980)), 1, 1, 1),      # no money: heatmap only + note
+    (dict(years=(1960, 1980)), 1, 1, 1),      # no money: declarations only + note
     (dict(years=(1990, 1998)), 1, 1, 1),      # 1998's 3%-coverage money is not drawn
     (dict(decl_types=("FM",)), 1, 1, 1),      # FM has no PA money
     (dict(groups=()), 0, 1, 0),               # nothing to draw
