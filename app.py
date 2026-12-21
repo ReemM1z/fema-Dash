@@ -46,11 +46,46 @@ def render_header():
         "ארבעה חלקים עונים על השאלה: מגמות לאורך זמן, סוגי האסון שמאחורי קפיצות הנזק, עונתיות ופיזור גיאוגרפי.")
     how.markdown(
         "**איך משתמשים**\n\n"
-        "- התפריט בסרגל הצד עובר בין חלקי הדשבורד. המסננים שמתחתיו חלים על כל העמודים ונשמרים במעבר.\n"
+        "- התפריט בסרגל הצד עובר בין חלקי הדשבורד. המסננים שמתחתיו חלים על כל העמודים ונשמרים במעבר, "
+        "וגם בכתובת הדף: אפשר לרענן או לשלוח קישור לתצוגה המסוננת.\n"
         "- גרירת מלבן על ציר הזמן בחלק המגמות בוחרת טווח שנים.\n"
         "- סימון מחוזות (מלבן או לאסו) בגרף הפיזור של המחוזות מסמן אותם במפה.\n"
         "- התיבה 'איתור מחוז' בחלק הגיאוגרפי מוצאת מחוז לפי שמו ופותחת את כרטיס המחוז.\n"
         "- מעבר עם העכבר מציג ערכים מדויקים, ו'הצגה כטבלה' מתחת לכל גרף פותחת את הנתונים.")
+
+
+def state_to_params(s):
+    """The sidebar filters as URL query parameters, only those off their default: a refresh or a shared link keeps them."""
+    p = {}
+    if tuple(s["year_range"]) != tuple(C.DEFAULT_YEARS):
+        p["years"] = "-".join(str(y) for y in s["year_range"])
+    if s["include_covid"]:
+        p["covid"] = "1"
+    if not s["real_dollars"]:
+        p["nominal"] = "1"
+    for key in ("decl_types", "groups"):
+        if list(s[key]) != list(DEFAULTS[key]):
+            p[key] = ",".join(s[key])
+    return p
+
+
+def params_to_state(p):
+    """Inverse of state_to_params. The URL comes from outside: a malformed value is dropped and its default stays."""
+    out = {}
+    try:
+        y0, y1 = (int(v) for v in p.get("years", "").split("-"))
+        if C.FIRST_YEAR <= y0 <= y1 <= C.LAST_YEAR:
+            out["year_range"] = (y0, y1)
+    except ValueError:
+        pass
+    if p.get("covid") == "1":
+        out["include_covid"] = True
+    if p.get("nominal") == "1":
+        out["real_dollars"] = False
+    for key, valid in (("decl_types", C.DECL_TYPES), ("groups", C.GROUP_ORDER)):
+        if key in p:
+            out[key] = [v for v in valid if v in p[key].split(",")]
+    return out
 
 
 def reset_filters():
@@ -61,9 +96,10 @@ def reset_filters():
 
 def sidebar_filters():
     """The global filters under their contract keys. None, after a warning, when no type or no group is chosen."""
+    url = params_to_state(st.query_params)  # read once per session: a refresh or a shared link
     for key, value in DEFAULTS.items():
         if key not in st.session_state:  # widgets get no value=, so callbacks and reset may set their state
-            st.session_state[key] = copy(value)
+            st.session_state[key] = copy(url.get(key, value))
     for key in PAGE_WIDGETS:
         if key in st.session_state:
             st.session_state[key] = st.session_state[key]
@@ -96,8 +132,15 @@ def sidebar_filters():
                   help="חזרה לברירות המחדל (1999–2023, דולרים מתואמים, בלי קורונה, כל הסוגים) וניקוי סימון המחוזות והחיפוש.")
         with st.expander("על הנתונים"):
             st.markdown(ABOUT_DATA)
+    params = state_to_params(st.session_state)
+    if dict(st.query_params) != params:
+        st.query_params.from_dict(params)
     if not types or not groups:
         st.warning("בחרו בסרגל הצד לפחות סוג הכרזה אחד וסוג אסון אחד כדי להציג את הגרפים.")
+        return None
+    if set(groups) == {"Biological"} and not covid:
+        st.warning("סוג האסון 'ביולוגי' הוא הקורונה בלבד, והיא מוסתרת. הדליקו בסרגל הצד את המתג 'כולל הכרזות קורונה', "
+                   "או בחרו סוג אסון נוסף.")
         return None
     return Filters(years=tuple(years), include_covid=covid, real_dollars=real,  # canonical order whatever the click order
                    decl_types=tuple(d for d in C.DECL_TYPES if d in types),

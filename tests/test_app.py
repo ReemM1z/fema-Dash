@@ -112,6 +112,38 @@ def test_empty_groups_warns_and_skips_kpis(at):
     assert len(at.warning) == 1 and not at.metric
 
 
+def test_covid_group_alone_without_covid_names_the_toggle(at):
+    at.multiselect(key="groups").set_value(["Biological"]).run()
+    assert not at.exception and at.session_state["_filters"] is None and not at.metric
+    assert len(at.warning) == 1 and "כולל הכרזות קורונה" in at.warning[0].value
+    at.toggle(key="include_covid").set_value(True).run()
+    assert not at.warning and len(at.metric) == 4
+
+
+def test_filters_round_trip_through_the_url():
+    import app
+    defaults = {k: app.DEFAULTS[k] for k in ("year_range", "include_covid", "real_dollars", "decl_types", "groups")}
+    assert app.state_to_params(defaults) == {}                       # a clean URL at the defaults
+    state = dict(defaults, year_range=(2005, 2012), include_covid=True, real_dollars=False,
+                 decl_types=["DR"], groups=["Flood", "Fire"])
+    params = app.state_to_params(state)
+    assert params == {"years": "2005-2012", "covid": "1", "nominal": "1", "decl_types": "DR", "groups": "Flood,Fire"}
+    assert app.params_to_state(params) == state
+
+
+@pytest.mark.parametrize("params", [{"years": "2012-2005"}, {"years": "1900-2000"}, {"years": "abc"},
+                                    {"years": "2005"}, {"covid": "yes"}, {"nominal": "0"}])
+def test_malformed_url_keeps_the_defaults(params):
+    import app
+    assert app.params_to_state(params) == {}
+
+
+def test_url_drops_unknown_types():
+    import app
+    assert app.params_to_state({"decl_types": "XX,EM,DR", "groups": "Nope"}) == {"decl_types": ["DR", "EM"],
+                                                                                  "groups": []}
+
+
 def test_reset_restores_defaults_and_clears_brushing(at):
     at.slider(key="year_range").set_value((1960, 1970))
     at.toggle(key="include_covid").set_value(True)

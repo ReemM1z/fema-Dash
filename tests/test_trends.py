@@ -126,7 +126,8 @@ def test_log_ticks():
     ({"points": [], "box": [{"x": [2019.7, 2040.0]}]}, (2020, config.LAST_YEAR)),     # clamped to the data
     ({"points": [], "box": [{"x": [1940.0, 1954.2]}]}, (config.FIRST_YEAR, 1954)),
     ({"points": [], "box": [], "lasso": []}, config.DEFAULT_YEARS),                   # double-click cleared it
-    ({"points": [], "box": [{"x": [2005.2, 2005.8]}]}, config.DEFAULT_YEARS),         # no year centre inside
+    ({"points": [], "box": [{"x": [2005.1, 2005.4]}]}, (2005, 2005)),                 # short drag: that year alone
+    ({"points": [], "box": [{"x": [2005.6, 2005.9]}]}, (2006, 2006)),
 ])
 def test_timeline_brush_sets_year_range(monkeypatch, selection, expected):
     state = {"year_range": config.DEFAULT_YEARS, "timeline_chart": {"selection": selection}}
@@ -160,6 +161,15 @@ def test_render(kw, charts, infos):
     assert (len(at.get("plotly_chart")), len(at.info), len(at.dataframe)) == (charts, infos, charts)
     assert at.header[0].value == "מגמות לאורך זמן: האם ההכרזות עולות יחד עם הנזק והמימון?"
     assert [e.label for e in at.expander] == ["הצגה כטבלה"] * charts
+
+
+def test_index_mode_without_base_hides_the_chart():
+    """COVID alone has no data in the base years: one note, no empty axes, and the scatter below still drawn."""
+    at = AppTest.from_string(SCRIPT.format(root=str(config.ROOT), kw=dict(groups=("Biological",), include_covid=True)))
+    at.session_state["timeline_mode"] = T.MODES[1]
+    at.run(timeout=180)
+    assert not at.exception
+    assert len(at.get("plotly_chart")) == 1 and [i.value for i in at.info if i.value.startswith("אין מדד לאף סדרה")]
 
 
 def test_render_single_year_text():

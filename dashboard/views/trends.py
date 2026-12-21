@@ -45,7 +45,7 @@ EXPLAIN_A = """
 - **השאלות:** האם מספר ההכרזות, הנזק והמימון עולים יחד? האם החלק הפדרלי גדל עם השנים?
 - **איך קוראים:** את הנזק ואת החלק הפדרלי משווים לאורך קו אנכי אחד. הקו המקווקו מסמן 75%, החלוקה הסטנדרטית: FEMA מממנת לפחות
   75% מעלות השיקום. במצב "מדד" שלוש הסדרות מוצגות על ציר אחד, כך שאפשר להשוות את קצב העלייה שלהן ישירות.
-- **אינטראקציה:** גוררים לרוחב על הגרף כדי לבחור טווח שנים. הבחירה מסננת את כל העמודים ומעדכנת את המחוון בסרגל
+- **אינטראקציה:** גוררים לרוחב על הגרף כדי לבחור טווח שנים. גרירה קצרה בתוך שנה אחת בוחרת אותה בלבד. הבחירה מסננת את כל העמודים ומעדכנת את המחוון בסרגל
   הצד. מעבר עם העכבר מעל שנה מציג את הערכים שלה. לחיצה על סוג הכרזה במקרא מסתירה אותו.
 """
 EXPLAIN_INDEX = (
@@ -317,6 +317,8 @@ def _on_timeline_select():
         if not box:
             return
         lo, hi = math.ceil(min(box)), math.floor(max(box))
+        if lo > hi:  # a short drag inside one year: that year alone, never a silent no-op
+            lo = hi = round((min(box) + max(box)) / 2)
     lo, hi = max(int(lo), FIRST_YEAR), min(int(hi), LAST_YEAR)
     if lo <= hi:
         st.session_state["year_range"] = (lo, hi)
@@ -339,25 +341,31 @@ def render(t: dict, f: Filters) -> None:
     st.markdown(EXPLAIN_A)
     indexed = st.radio("הצגה", MODES, horizontal=True, key="timeline_mode") == MODES[1]
     unit = f"דולרים של {C.CPI_BASE_YEAR}" if f.real_dollars else "דולרים נומינליים"
+    no_index = False
     if indexed:
         st.caption(EXPLAIN_INDEX)
         idx = index_series(decl, money)
         missing = [label for col, label, *_ in INDEX_SERIES if not idx[f"{col}_index"].gt(0).any()]
-        if missing:
+        no_index = len(missing) == len(INDEX_SERIES)
+        if no_index:  # no line to draw: the note alone, no empty axes under it
+            st.info("אין מדד לאף סדרה בבחירה הזו, כי אין לה נתונים בשנות הבסיס "
+                    f"{INDEX_BASE_YEARS[0]}–{INDEX_BASE_YEARS[1]}. עברו ל'ערכים בפועל' או שנו את המסננים.")
+        elif missing:
             st.info(f"אין מדד לסדרות האלה, כי אין להן נתונים בשנות הבסיס: {', '.join(missing)}.")
     else:
         st.caption(f"הטווח הנבחר ({span}) מוצלל באפור. אסונות מ-{FUNDING_INCOMPLETE_FROM} ואילך עדיין מקבלים מימון, "
                    f"ולכן הם מוצגים בהיר, ו-{PARTIAL_YEAR} היא שנה חלקית.")
     if not has_money:
         st.info("אין נתוני מימון לבחירה הזו: להכרזות FM אין כספי PA. מוצג רק מספר ההכרזות.")
-    figure = index_figure(decl, money, f.years) if indexed else timeline_figure(decl, money, f.years, unit)
-    st.plotly_chart(figure, use_container_width=True, theme=None, key="timeline_chart",
-                    on_select=_on_timeline_select, selection_mode="box")
-    with st.expander("הצגה כטבלה"):
-        if indexed:
-            _show_table(index_table(decl, money))
-        else:
-            _show_table(timeline_table(decl, money))
+    if not no_index:
+        figure = index_figure(decl, money, f.years) if indexed else timeline_figure(decl, money, f.years, unit)
+        st.plotly_chart(figure, use_container_width=True, theme=None, key="timeline_chart",
+                        on_select=_on_timeline_select, selection_mode="box")
+        with st.expander("הצגה כטבלה"):
+            if indexed:
+                _show_table(index_table(decl, money))
+            else:
+                _show_table(timeline_table(decl, money))
 
     st.subheader("חומרה או מדיניות? החלק הפדרלי מול גובה הנזק")
     st.markdown(EXPLAIN_B)
