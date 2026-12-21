@@ -154,7 +154,6 @@ def render_footer():
 
 def render_links(pages):
     """The opening page's jump list: the question each page answers and its finding, under a link to it."""
-    st.subheader("ארבע שאלות, ארבעה עמודים")
     for col, page, (name, _, question) in zip(st.columns(4)[::-1], pages, PAGES):  # first page on the right (RTL)
         with col.container(border=True):
             st.page_link(page)
