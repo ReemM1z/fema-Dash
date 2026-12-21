@@ -7,6 +7,7 @@ stores FIPS codes in st.session_state["selected_fips"]; the map outlines them an
 Figure builders are pure (no Streamlit calls) so the tests can call them directly.
 """
 import math
+from functools import partial
 
 import numpy as np
 import pandas as pd
@@ -16,7 +17,7 @@ import streamlit as st
 from dashboard import data as D
 from dashboard.config import (CONTEXT_COLOR, DIVERGING_RED_BLUE, FUNDING_INCOMPLETE_FROM,
                               GROUP_LABELS, INK, INK_2, MIN_DAMAGE_FOR_RATIO, MONEY_FROM, NO_DATA, RATIO_RANGE,
-                              SEQUENTIAL_BLUE, SURFACE, base_layout, finding, fmt_money, green_red, style_axes)
+                              SEQUENTIAL_BLUE, SURFACE, base_layout, finding, fmt_money, style_axes)
 
 MEASURE_FEDERAL, MEASURE_RATIO = "מימון פדרלי ($)", "יחס מימון ביחס לחציון"
 RATIO_LIMIT = 0.3        # symmetric colour domain of ratioVsMedian (+-30 points); rarer extremes saturate
@@ -62,7 +63,8 @@ HOVER = "<b>%{customdata[1]}</b><br>" + "<br>".join(_rtl(s) for s in [
 INTRO = ("החלק הזה מראה לאן הגיע המימון הפדרלי לשיקום תשתיות ציבוריות {years}. הוא עונה על שתי שאלות: איפה "
          "התרכז הכסף, ואילו מחוזות קיבלו חלק פדרלי גבוה או נמוך מהרגיל ביחס לנזק שלהם, ובגלל איזה אסון.")
 EXPLAIN_MAP = ("המתג מעל המפה בוחר מה היא צובעת: סכום המימון הפדרלי בכל מחוז, או יחס המימון שלו לעומת החציון "
-               "של כל המחוזות. העמודות מדרגות את המדינות לפי כל המימון שקיבלו. חיפוש מחוז לפי שם מסמן אותו במפה "
+               "של כל המחוזות. העמודות מדרגות את המדינות לפי כל המימון שקיבלו. המפה והעמודות מחוברות: לחיצה על עמודה "
+               "ממקדת את המפה במדינה ומעמעמת את השאר, ולחיצה על מחוז מדגישה את עמודת המדינה שלו. חיפוש מחוז לפי שם מסמן אותו במפה "
                "ובגרף הפיזור, ופותח כרטיס עם האסונות שמסבירים את המימון שלו.")
 EXPLAIN_SCATTER = ("כל נקודה היא מחוז. ציר X: הנזק המשוער במחוז (סקאלה לוגריתמית). ציר Y: יחס המימון שלו פחות "
                    "החציון ({median}), בנקודות אחוז, כך שהקו המקווקו הוא החציון. נקודה מעל הקו קיבלה חלק פדרלי גדול "
@@ -242,18 +244,47 @@ def _cached_map(f, measure, selected, searched, state, cs, median, labels):
     """Cached base map (a fresh copy per call) plus this run's highlights and state zoom."""
     geojson = D.load_counties_geojson()
     fig = add_map_highlights(_cached_base_map(f, measure, cs, median, labels), geojson, selected, searched)
-    return focus_state(fig, geojson, labels, state) if state else fig
+    return dim_outside(focus_state(fig, geojson, labels, state), state) if state else fig
 
 
-def state_bars_figure(ss, n=TOP_STATES):
-    """Ranked horizontal bars: the n states with the most federal money (Statewide money included)."""
-    top = ss[ss.federal > 0].head(n).iloc[::-1]          # largest on top
+def dim_outside(fig, state, faded=0.25):
+    """Linked view: counties outside the focused state fade (per-polygon opacity), so the state stands out."""
+    for tr in fig.data:
+        if tr.name in ("data", "no-data") and tr.customdata is not None:
+            tr.marker.opacity = [1 if str(c[1]).endswith(f", {state}") else faded for c in tr.customdata]
+    return fig
+
+
+def _blues(values):
+    """Light to dark blue by value, on the map's scale and, like the map, logarithmic (states span ~30x)."""
+    from plotly.colors import sample_colorscale
+    v = np.log10(np.asarray(values, dtype=float))
+    span = v.max() - v.min() if len(v) else 0
+    return sample_colorscale(SEQUENTIAL_BLUE, list(0.15 + 0.85 * (v - v.min()) / span) if span else [1.0] * len(v))
+
+
+def state_bars_figure(ss, n=TOP_STATES, focus=None):
+    """Ranked horizontal bars: the n states with the most federal money (Statewide money included). A focused state
+    is outlined and the rest fade; one outside the top n is added as the bottom row, with its rank.
+    customdata[2] is the state code, which the click callback reads."""
+    ranked = ss[ss.federal > 0].reset_index(drop=True)
+    top = ranked.head(n)
+    names = [_state_label(s) for s in top.state]
+    if focus is not None and focus not in set(top.state) and focus in set(ranked.state):
+        rank = int(ranked.index[ranked.state == focus][0]) + 1
+        top = pd.concat([top, ranked[ranked.state == focus]])
+        names.append(f"{_state_label(focus)} · #{rank}")   # no Hebrew: Plotly SVG text is LTR
+    top, names = top.iloc[::-1], names[::-1]          # largest on top
+    focused = (top.state == focus).to_numpy()
     money = [_money(v) for v in top.federal]
     fig = go.Figure(go.Bar(
-        x=top.federal, y=[_state_label(s) for s in top.state], orientation="h", text=money,
+        x=top.federal, y=names, orientation="h", text=money,
         textposition="outside", cliponaxis=False, constraintext="none", textfont=dict(color=INK, size=12),
-        marker=dict(color=green_red(top.federal.tolist()), cornerradius=4, line_width=0),
-        customdata=np.column_stack([[_money(v) for v in top.damage], [_pct(v) for v in top.statewideShare]]),
+        marker=dict(color=_blues(top.federal), cornerradius=4, opacity=np.where(focused | (focus is None), 1, 0.3),
+                    line=dict(color=INK, width=np.where(focused, 2, 0))),
+        selected=dict(marker=dict(opacity=1)), unselected=dict(marker=dict(opacity=1)),  # the focus does the emphasis
+        customdata=np.column_stack([[_money(v) for v in top.damage], [_pct(v) for v in top.statewideShare],
+                                    top.state]),
         hovertemplate="<b>%{y}</b><br>" + "<br>".join(_rtl(s) for s in [
             "מימון פדרלי: %{text}", "נזק משוער: %{customdata[0]}",
             "חלק ה-Statewide מהנזק: %{customdata[1]}"]) + "<extra></extra>"))
@@ -388,6 +419,32 @@ def _on_map_state(labels):
         st.session_state["county_search"] = None
 
 
+# The two selectboxes' keys are the single source of truth for the linked views: "map_state" (focused state) and
+# "county_search" (focused county). A click on either chart writes them; both charts are then drawn from them.
+# Each click also renews the charts' keys, so no stale Plotly selection is left dimming bars or counties.
+
+def _next_click():
+    st.session_state["geo_click"] = st.session_state.get("geo_click", 0) + 1
+
+
+def _on_bar_click(key, labels):
+    """A state bar -> focus on that state (a territory, off the map, or an emptied selection -> the whole map)."""
+    points = st.session_state[key]["selection"].get("points", [])
+    code = points[0]["customdata"][2] if points and points[0].get("customdata") else None
+    st.session_state["map_state"] = None if code in OFF_MAP else code
+    _on_map_state(labels)
+    _next_click()
+
+
+def _on_map_click(key, labels):
+    """A county on the map -> it becomes the searched county, and its state the focused one."""
+    fips = next((f for f in selected_fips_from(st.session_state[key]["selection"]) if f in labels), None)
+    if fips:
+        st.session_state["county_search"] = fips
+        _on_county_search(labels)
+    _next_click()
+
+
 # ---------- section ----------
 
 def _no_money_reason(f):
@@ -459,6 +516,8 @@ def render(t: dict, f: D.Filters) -> None:
                               format_func=_state_label, placeholder="כל ארה״ב",
                               on_change=_on_map_state, args=(labels,))
     selected = cs.fips[cs.fips.isin(st.session_state.get("selected_fips") or [])].tolist()
+    click = st.session_state.get("geo_click", 0)
+    map_key, bars_key = f"county_map_{click}", f"state_bars_{click}"
 
     bar_col, map_col = st.columns([2, 3], gap="medium")      # RTL: the map, the main view, on the right
     with map_col:
@@ -466,8 +525,10 @@ def render(t: dict, f: D.Filters) -> None:
         st.markdown(f"**יחס המימון במחוז לעומת החציון ({_pct(median)})**" if ratio else "**מימון פדרלי לפי מחוז**")
         if (cs.ratioVsMedian.notna() if ratio else cs.federal > 0).any():
             st.plotly_chart(_cached_map(f, measure, tuple(selected), searched, state, cs, median, labels),
-                            use_container_width=True, theme=None, config={"scrollZoom": True})
-            st.caption("**להתקרבות:** גלגלת העכבר מעל המפה, או בחירת מדינה בתיבה 'מיקוד במדינה'. גרירה מזיזה את המפה, "
+                            use_container_width=True, theme=None, config={"scrollZoom": True}, key=map_key,
+                            on_select=partial(_on_map_click, map_key, labels), selection_mode="points")
+            st.caption("**לחיצה על מחוז** פותחת את הכרטיס שלו, ממקדת את המפה במדינה שלו ומדגישה אותה בעמודות. "
+                       "**להתקרבות:** גלגלת העכבר, או בחירת מדינה בתיבה או בעמודות. גרירה מזיזה את המפה, "
                        "ולחיצה כפולה מחזירה לתצוגה ההתחלתית.")
         else:
             st.info(_md("אין מחוזות עם יחס מימון מחושב בסינון הנוכחי (נדרש נזק של $1M לפחות).") if ratio
@@ -489,8 +550,10 @@ def render(t: dict, f: D.Filters) -> None:
                          use_container_width=True)
     with bar_col:
         st.markdown("**מימון פדרלי לפי מדינה, כולל Statewide**")
-        st.plotly_chart(state_bars_figure(ss), use_container_width=True, theme=None)
-        st.caption(f"עד {TOP_STATES} המדינות והטריטוריות עם המימון הגבוה ביותר. הסכום כולל פרויקטים ברמת Statewide "
+        st.plotly_chart(state_bars_figure(ss, focus=state), use_container_width=True, theme=None, key=bars_key,
+                        on_select=partial(_on_bar_click, bars_key, labels), selection_mode="points")
+        st.caption(f"עד {TOP_STATES} המדינות והטריטוריות עם המימון הגבוה ביותר. לחיצה על עמודה ממקדת בה את המפה; "
+                   "מדינה ממוקדת שאינה ברשימה נוספת כשורה בתחתית, עם המקום שלה בדירוג (#). צבע העמודה כהה יותר ככל שהמימון גדול יותר, בסקאלה של המפה. הסכום כולל פרויקטים ברמת Statewide "
                    "ופרויקטים בלי מחוז, ולכן הוא גבוה מסכום המחוזות של המדינה במפה. ריחוף מציג את הנזק ואת חלק "
                    "ה-Statewide.")
         with st.expander("הצגה כטבלה"):
