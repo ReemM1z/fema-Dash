@@ -39,8 +39,8 @@ YEAR_SCALE = [[i / (len(_STEPS) - 1), c] for i, c in enumerate(_STEPS)]
 NOTE_FONT = dict(size=12, color=INK_2)
 
 EXPLAIN_A = """
-- **מה רואים:** למעלה, מספר ההכרזות בכל שנה לפי סוג ההכרזה (1953–2026). באמצע, הנזק (עלות השיקום המוערכת של
-  התשתיות) והמימון הפדרלי שאושר. למטה, החלק שהממשל הפדרלי מימן מתוך הנזק. שני הגרפים התחתונים מתחילים ב-1999,
+- **מה רואים:** גרף 1: מספר ההכרזות בכל שנה לפי סוג ההכרזה (1953–2026). גרף 2: הנזק (עלות השיקום המוערכת של
+  התשתיות) והמימון הפדרלי שאושר. גרף 3: החלק שהממשל הפדרלי מימן מתוך הנזק. גרפים 2 ו-3 מתחילים ב-1999,
   השנה הראשונה עם נתוני כסף מלאים.
 - **השאלות:** האם מספר ההכרזות, הנזק והמימון עולים יחד? האם החלק הפדרלי גדל עם השנים?
 - **איך קוראים:** את הנזק ואת החלק הפדרלי משווים לאורך קו אנכי אחד. הקו המקווקו מסמן 75%, החלוקה הסטנדרטית: FEMA מממנת לפחות
@@ -98,9 +98,10 @@ def timeline_figure(decl, money, years, unit=""):
     """Alternative 1A. decl = yearly_declarations (every year), money = yearly_money, years = selected (first, last);
     unit = money unit for the middle panel's title ("" = none)."""
     fig = make_subplots(rows=3, cols=1, vertical_spacing=0.1, row_heights=[0.36, 0.38, 0.26],
-                        subplot_titles=["מספר הכרזות האסון בשנה, לפי סוג ההכרזה",
-                                        "עלות השיקום המוערכת (נזק) והמימון הפדרלי בשנה" + (f", {unit}" if unit else ""),
-                                        "החלק הפדרלי מתוך הנזק"])
+                        subplot_titles=[_rtl("1. מספר הכרזות האסון בשנה, לפי סוג ההכרזה"),
+                                        _rtl("2. עלות השיקום המוערכת (נזק) והמימון הפדרלי בשנה"
+                                             + (f", {unit}" if unit else "")),
+                                        _rtl("3. החלק הפדרלי מתוך הנזק")])
     fig.for_each_annotation(lambda a: a.update(x=1, xanchor="right", font=dict(size=14, color=INK)))
 
     for dt in DECL_TYPES:  # DR sits on the baseline; a type with no declarations in the filter stays out of the legend
