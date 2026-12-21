@@ -5,6 +5,7 @@ backgroundColor = "#ffffff"
 secondaryBackgroundColor = "#f9f9f9"
 textColor = "#191919"
 font = "sans serif"
+baseFontSize = 18   # one step above the default 16: the dashboard is shown on a screen to older viewers
 
 [browser]
 gatherUsageStats = false

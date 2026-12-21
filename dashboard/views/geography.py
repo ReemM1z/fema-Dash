@@ -194,7 +194,7 @@ def map_base_figure(cs, median, geojson, measure, labels):
             colorbar=dict(tickvals=ticks, ticktext=text, thickness=12, len=0.8, outlinewidth=0,
                           orientation="h", y=0, yanchor="top",       # below the map, which needs the full width
                           title=dict(text=_rtl(" ".join(title)), side="top"),
-                          tickfont=dict(color=INK_2, size=12), title_font=dict(color=INK_2, size=12))))
+                          tickfont=dict(color=INK_2, size=14), title_font=dict(color=INK_2, size=14))))
     lon, lat = D.state_borders(geojson)
     fig.add_trace(LineGL(lon=lon, lat=lat, mode="lines", line=dict(color=SURFACE, width=1), hoverinfo="skip",
                          showlegend=False, name="states"))       # state borders for orientation
@@ -267,7 +267,7 @@ def state_bars_figure(ss, n=TOP_STATES, focus=None):
     money = [_money(v) for v in top.federal]
     fig = go.Figure(go.Bar(
         x=top.federal, y=names, orientation="h", text=money,
-        textposition="outside", cliponaxis=False, constraintext="none", textfont=dict(color=INK, size=12),
+        textposition="outside", cliponaxis=False, constraintext="none", textfont=dict(color=INK, size=14),
         marker=dict(color=_blues(top.federal), cornerradius=4, opacity=np.where(focused | (focus is None), 1, 0.3),
                     line=dict(color=INK, width=np.where(focused, 2, 0))),
         selected=dict(marker=dict(opacity=1)), unselected=dict(marker=dict(opacity=1)),  # the focus does the emphasis
@@ -279,8 +279,8 @@ def state_bars_figure(ss, n=TOP_STATES, focus=None):
     fig.update_layout(**base_layout(height=CHART_HEIGHT, margin=dict(l=10, r=10, t=10, b=10), bargap=0.55,
                                     showlegend=False), hoverlabel_align="right")
     style_axes(fig)
-    fig.update_xaxes(visible=False, range=[0, (top.federal.max() if len(top) else 1) * 1.18])
-    fig.update_yaxes(showgrid=False, ticks="", tickfont=dict(color=INK, size=12))
+    fig.update_xaxes(visible=False, range=[0, (top.federal.max() if len(top) else 1) * 1.32])   # room for the larger labels
+    fig.update_yaxes(showgrid=False, ticks="", tickfont=dict(color=INK, size=14))
     return fig
 
 
@@ -309,22 +309,22 @@ def scatter_figure(cs, median, selected=(), searched=None):
     label = dict(showarrow=False, bgcolor=LABEL_BG, borderpad=1)
     for _, r in d[d.fips != searched].nlargest(3, "damage").iterrows():   # direct labels: the largest damage
         fig.add_annotation(x=math.log10(r.damage), y=r.ratioVsMedian, text=r.label, xanchor="right", xshift=-7,
-                           font=dict(color=INK_2, size=11), **label)
+                           font=dict(color=INK_2, size=13), **label)
     row = d[d.fips == searched]
     if len(row):
         r = row.iloc[0]
         fig.add_trace(go.Scatter(
             x=row.damage, y=row.ratioVsMedian, mode="markers", customdata=row[["fips"]].to_numpy(),
-            marker=dict(size=13, symbol="circle-open", color=INK, line=dict(width=2.5)),
+            marker=dict(size=15, symbol="circle-open", color=INK, line=dict(width=2.5)),
             hoverinfo="skip", showlegend=False, name="search"))
         right_half = math.log10(r.damage) > (x0 + x1) / 2
         fig.add_annotation(x=math.log10(r.damage), y=r.ratioVsMedian, text=f"<b>{r.label}</b>", yshift=16,
-                           xanchor="right" if right_half else "left", font=dict(color=INK, size=13), **label)
+                           xanchor="right" if right_half else "left", font=dict(color=INK, size=15), **label)
     fig.add_annotation(x=1, xref="paper", y=0, xanchor="left", xshift=6, text=_rtl(f"חציון {_pct(median)}"),
-                       showarrow=False, font=dict(color=INK_2, size=12))
+                       showarrow=False, font=dict(color=INK_2, size=14))
     for y, anchor, text in [(1, "top", "↑ חלק פדרלי גבוה מהחציון"), (0, "bottom", "↓ חלק פדרלי נמוך מהחציון")]:
         fig.add_annotation(x=0.01, y=y, xref="paper", yref="paper", xanchor="left", yanchor=anchor,
-                           text=_rtl(text), font=dict(color=INK_2, size=12), **label)
+                           text=_rtl(text), font=dict(color=INK_2, size=14), **label)
     fig.update_layout(**base_layout(height=CHART_HEIGHT, margin=dict(l=10, r=80, t=10, b=10)),
                       hoverlabel_align="right")
     style_axes(fig)
@@ -332,9 +332,9 @@ def scatter_figure(cs, median, selected=(), searched=None):
     yt = [v / 10 for v in range(math.ceil(y0 * 10), math.floor(y1 * 10) + 1)]
     fig.update_xaxes(type="log", range=[x0, x1], tickvals=[10 ** k for k in xt], ticktext=[_pow10(k) for k in xt],
                      automargin=True, title=dict(text=_rtl("נזק משוער במחוז (סקאלה לוגריתמית)"),
-                                                 font=dict(color=INK_2, size=12)))
+                                                 font=dict(color=INK_2, size=14)))
     fig.update_yaxes(range=[y0, y1], tickvals=yt, ticktext=[_pts(v) for v in yt], automargin=True,
-                     title=dict(text=_rtl("יחס מימון פחות החציון (נקודות אחוז)"), font=dict(color=INK_2, size=12)))
+                     title=dict(text=_rtl("יחס מימון פחות החציון (נקודות אחוז)"), font=dict(color=INK_2, size=14)))
     return fig
 
 
