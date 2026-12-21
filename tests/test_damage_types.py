@@ -113,17 +113,6 @@ def test_peak_cells():
     assert cells(synthetic({2000: 0, 2001: 0})) == []
 
 
-def test_damage_table(t):
-    df = frame(t, years=(2020, 2026))
-    money = D.damage_table(df)
-    groups = [config.GROUP_LABELS[g] for g in config.GROUP_ORDER if g in set(df.disasterGroup)]
-    assert list(money.columns) == groups + [D.TOTAL_COL] and money.index.name == "שנה"
-    assert money[groups].sum(axis=1).tolist() == pytest.approx(money[D.TOTAL_COL].tolist())
-    assert list(money.index[[0, -2, -1]]) == ["2020", "2025 (מימון חלקי)", "2026 (שנה חלקית, מימון חלקי)"]
-    share = D.damage_table(df, percent=True)
-    assert share[groups].sum(axis=1).tolist() == pytest.approx([1] * len(share))
-
-
 @pytest.mark.parametrize("kw, charts", [
     ({}, 1),
     (ALL_COVID, 1),
@@ -136,7 +125,7 @@ def test_damage_table(t):
 def test_render(kw, charts):
     at = AppTest.from_string(SCRIPT.format(root=str(config.ROOT), kw=kw)).run(timeout=180)
     assert not at.exception
-    assert (len(at.get("plotly_chart")), len(at.info), len(at.dataframe)) == (charts, 1 - charts, charts)
+    assert (len(at.get("plotly_chart")), len(at.info), len(at.dataframe)) == (charts, 1 - charts, 0)   # no tables
     assert at.header[0].value == "אילו סוגי אסון אחראים לקפיצות בנזק?"
     if not charts:
         return

@@ -136,16 +136,6 @@ def test_timeline_brush_sets_year_range(monkeypatch, selection, expected):
     assert state["year_range"] == expected and all(type(y) is int for y in state["year_range"])
 
 
-def test_tables(t):
-    decl, money, years = inputs(t)
-    tl = T.timeline_table(decl, money)
-    assert len(tl) == config.LAST_YEAR - config.FIRST_YEAR + 1 and tl.columns[0] == "שנה"
-    assert tl["נזק"].isna().sum() == config.MONEY_FROM - config.FIRST_YEAR          # no money before 1999
-    assert tl.set_index("שנה").loc[config.PARTIAL_YEAR, "הערה"] == "שנה חלקית, מימון חלקי"
-    sc = T.scatter_table(money, years)
-    assert (sc["בטווח הנבחר"] == "כן").sum() == 25 and (sc["הערה"] == "מימון חלקי").sum() == 3
-
-
 @pytest.mark.parametrize("kw, charts, infos", [
     ({}, 2, 0),
     (dict(years=(config.FIRST_YEAR, config.LAST_YEAR), include_covid=True), 2, 0),
@@ -158,9 +148,9 @@ def test_tables(t):
 def test_render(kw, charts, infos):
     at = AppTest.from_string(SCRIPT.format(root=str(config.ROOT), kw=kw)).run(timeout=180)
     assert not at.exception
-    assert (len(at.get("plotly_chart")), len(at.info), len(at.dataframe)) == (charts, infos, charts)
+    assert (len(at.get("plotly_chart")), len(at.info), len(at.dataframe)) == (charts, infos, 0)   # no tables
     assert at.header[0].value == "מגמות לאורך זמן: האם ההכרזות עולות יחד עם הנזק והמימון?"
-    assert [e.label for e in at.expander] == ["הצגה כטבלה"] * charts
+    assert not at.expander
 
 
 def test_index_mode_without_base_hides_the_chart():
@@ -175,7 +165,7 @@ def test_index_mode_without_base_hides_the_chart():
 def test_render_single_year_text():
     at = AppTest.from_string(SCRIPT.format(root=str(config.ROOT), kw=dict(years=(1970, 1970)))).run(timeout=180)
     assert not at.exception
-    assert "(1970)" in at.caption[0].value and "(1970)" in at.info[0].value      # not "1970–1970"
+    assert any("(1970)" in c.value for c in at.caption) and "(1970)" in at.info[0].value      # not "1970–1970"
 
 
 def test_index_mode(t):

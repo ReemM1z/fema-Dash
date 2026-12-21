@@ -60,17 +60,10 @@ HOVER = "<b>%{customdata[1]}</b><br>" + "<br>".join(_rtl(s) for s in [
     "נזק משוער: %{customdata[2]}", "מימון פדרלי: %{customdata[3]}", "יחס מימון: %{customdata[4]}",
     "הכרזות: %{customdata[5]}", "האסון העיקרי: %{customdata[6]}"]) + "<extra></extra>"
 
-INTRO = ("החלק הזה מראה לאן הגיע המימון הפדרלי לשיקום תשתיות ציבוריות {years}. הוא עונה על שתי שאלות: איפה "
-         "התרכז הכסף, ואילו מחוזות קיבלו חלק פדרלי גבוה או נמוך מהרגיל ביחס לנזק שלהם, ובגלל איזה אסון.")
-EXPLAIN_MAP = ("המתג מעל המפה בוחר מה היא צובעת: סכום המימון הפדרלי בכל מחוז, או יחס המימון שלו לעומת החציון "
-               "של כל המחוזות. העמודות מדרגות את המדינות לפי כל המימון שקיבלו. המפה והעמודות מחוברות: לחיצה על עמודה "
-               "ממקדת את המפה במדינה ומעמעמת את השאר, ולחיצה על מחוז מדגישה את עמודת המדינה שלו. חיפוש מחוז לפי שם מסמן אותו במפה "
-               "ובגרף הפיזור, ופותח כרטיס עם האסונות שמסבירים את המימון שלו.")
-EXPLAIN_SCATTER = ("כל נקודה היא מחוז. ציר X: הנזק המשוער במחוז (סקאלה לוגריתמית). ציר Y: יחס המימון שלו פחות "
-                   "החציון ({median}), בנקודות אחוז, כך שהקו המקווקו הוא החציון. נקודה מעל הקו קיבלה חלק פדרלי גדול "
-                   "מהרגיל, ונקודה מתחתיו חלק קטן מהרגיל. הצבעים כמו במפת יחס המימון, והריחוף מציג את האסון העיקרי "
-                   "של המחוז. **לסימון מחוזות** גררו מלבן על הגרף, או בחרו לאסו בסרגל הכלים שמעליו: המחוזות "
-                   "יקבלו מסגרת כהה במפה ויופיעו בטבלה מתחת לגרף.")
+EXPLAIN_MAP = ("המפה צובעת כל מחוז לפי המימון הפדרלי או לפי יחס המימון מול החציון, והעמודות מדרגות את המדינות. "
+               "לחיצה על מחוז או על עמודה ממקדת את המפה במדינה; גלגלת מתקרבת, לחיצה כפולה מאפסת.")
+EXPLAIN_SCATTER = ("כל נקודה היא מחוז: ימינה = נזק גדול יותר, למעלה = חלק פדרלי גבוה מהחציון ({median}). "
+                   "גרירת מלבן או לאסו מסמנת מחוזות במפה.")
 
 
 # ---------- formatting ----------
@@ -97,11 +90,6 @@ def _pct(x):
 def _pow10(k):
     """Tick label for 10**k dollars, 3 <= k <= 11: 6 -> '$1M', 10 -> '$10B'."""
     return f"${10 ** (k % 3)}{'KMB'[k // 3 - 1]}"
-
-
-def _years(f):
-    y0, y1 = f.years
-    return f"בשנת {y0}" if y0 == y1 else f"בשנים {y0}–{y1}"
 
 
 def _state_label(code):
@@ -364,16 +352,6 @@ def county_table(df):
     })
 
 
-def state_table(ss):
-    return pd.DataFrame({
-        "מדינה": [_state_label(s) for s in ss.state],
-        "מימון פדרלי (מיליון $)": (ss.federal / 1e6).round(1).to_numpy(),
-        "נזק משוער (מיליון $)": (ss.damage / 1e6).round(1).to_numpy(),
-        "Statewide מתוך הנזק (%)": (ss.statewideShare * 100).round(1).to_numpy(),
-        "ללא מחוז מתוך הנזק (%)": (ss.damage_no_county / ss.damage.where(ss.damage > 0) * 100).round(1).to_numpy(),
-    })
-
-
 def top_disasters_table(top, county_damage):
     return pd.DataFrame({
         "הכרזה": [f"{t}-{n}" for t, n in zip(top.declarationType, top.disasterNumber)],
@@ -495,7 +473,6 @@ def render(t: dict, f: D.Filters) -> None:
 
     st.header("לאן הולך הכסף הפדרלי, ואילו מחוזות מקבלים יותר או פחות מהמקובל ביחס לנזק?", anchor="geography")
     st.markdown(finding("geography"))
-    st.markdown(INTRO.format(years=_years(f)))
     if not (cs.federal > 0).any() and not (ss.federal > 0).any():
         st.info("אין נתוני מימון להצגה. " + _no_money_reason(f))
         return
@@ -506,7 +483,7 @@ def render(t: dict, f: D.Filters) -> None:
     labels = dict(zip(opts.fips, opts.label))
 
     st.subheader("מפת המחוזות ודירוג המדינות")
-    st.markdown(EXPLAIN_MAP)
+    st.caption(EXPLAIN_MAP)
     c_search, c_state, c_measure = st.columns([2, 1.2, 1.8], gap="medium")   # RTL: the map controls sit above the map
     measure = c_measure.radio("צביעת המפה", [MEASURE_FEDERAL, MEASURE_RATIO], horizontal=True, key="map_measure")
     searched = c_search.selectbox("איתור מחוז", opts.fips.tolist(), index=None, key="county_search",
@@ -527,45 +504,28 @@ def render(t: dict, f: D.Filters) -> None:
             st.plotly_chart(_cached_map(f, measure, tuple(selected), searched, state, cs, median, labels),
                             use_container_width=True, theme=None, config={"scrollZoom": True}, key=map_key,
                             on_select=partial(_on_map_click, map_key, labels), selection_mode="points")
-            st.caption("**לחיצה על מחוז** פותחת את הכרטיס שלו, ממקדת את המפה במדינה שלו ומדגישה אותה בעמודות. "
-                       "**להתקרבות:** גלגלת העכבר, או בחירת מדינה בתיבה או בעמודות. גרירה מזיזה את המפה, "
-                       "ולחיצה כפולה מחזירה לתצוגה ההתחלתית.")
         else:
             st.info(_md("אין מחוזות עם יחס מימון מחושב בסינון הנוכחי (נדרש נזק של $1M לפחות).") if ratio
                     else "אין מימון ברמת מחוז בסינון הנוכחי.")
         if ratio:
-            st.caption(_md(f"יחס מימון = מימון פדרלי חלקי הנזק המשוער במחוז. כחול: חלק פדרלי גבוה מהחציון "
-                           f"({_pct(median)}), אדום: נמוך ממנו, כמעט לבן: קרוב לחציון. אפור בהיר עם קווי מתאר אפורים: "
-                           "היחס לא חושב, כי הנזק קטן מ-$1M או שהיחס מחוץ לטווח 25%–100%."))
+            st.caption(_md("יחס מימון = מימון פדרלי חלקי הנזק. כחול: מעל החציון, אדום: מתחתיו, אפור: לא חושב."))
         else:
-            st.caption("כל מחוז צבוע לפי סכום המימון הפדרלי שקיבל. הסקאלה לוגריתמית: כל סימון בסרגל הצבע גדול פי 10 "
-                       "מקודמו. אפור בהיר: אין מימון ברמת מחוז.")
+            st.caption("סקאלה לוגריתמית; אפור: אין מימון ברמת מחוז.")
         total = ss.damage.sum()
         sw, nc = (ss.damage_statewide.sum() / total, ss.damage_no_county.sum() / total) if total > 0 else (0, 0)
-        st.caption(f"{sw:.0%} מהנזק בסינון רשום ברמת Statewide (כל המדינה) ו-{nc:.0%} בלי מחוז: הכסף הזה נספר "
-                   "בעמודות המדינות, אבל לא במפת המחוזות. פוארטו ריקו והטריטוריות לא מופיעות בהטלה של המפה, אבל "
-                   "נמצאות בעמודות ובחיפוש.")
-        with st.expander("הצגה כטבלה"):
-            st.dataframe(county_table(cs.sort_values("federal", ascending=False)), hide_index=True,
-                         use_container_width=True)
+        st.caption(f"{sw:.0%} מהנזק רשום ברמת Statewide ו-{nc:.0%} בלי מחוז: הוא נספר בעמודות בלבד.")
     with bar_col:
         st.markdown("**מימון פדרלי לפי מדינה, כולל Statewide**")
         st.plotly_chart(state_bars_figure(ss, focus=state), use_container_width=True, theme=None, key=bars_key,
                         on_select=partial(_on_bar_click, bars_key, labels), selection_mode="points")
-        st.caption(f"עד {TOP_STATES} המדינות והטריטוריות עם המימון הגבוה ביותר. לחיצה על עמודה ממקדת בה את המפה; "
-                   "מדינה ממוקדת שאינה ברשימה נוספת כשורה בתחתית, עם המקום שלה בדירוג (#). צבע העמודה כהה יותר ככל שהמימון גדול יותר, בסקאלה של המפה. הסכום כולל פרויקטים ברמת Statewide "
-                   "ופרויקטים בלי מחוז, ולכן הוא גבוה מסכום המחוזות של המדינה במפה. ריחוף מציג את הנזק ואת חלק "
-                   "ה-Statewide.")
-        with st.expander("הצגה כטבלה"):
-            st.dataframe(state_table(ss[ss.federal != 0]), hide_index=True, use_container_width=True)
+        st.caption(f"{TOP_STATES} המדינות עם המימון הגבוה ביותר, כולל פרויקטים ברמת Statewide.")
     if searched:   # one search box (above the map); its card sits right under the map row
         _county_card(t, f, cs, searched, labels.get(searched, searched), median)
 
     st.subheader("נזק מול יחס מימון: אילו מחוזות חורגים מהחציון?")
-    st.markdown(EXPLAIN_SCATTER.format(median=_pct(median)))
+    st.caption(EXPLAIN_SCATTER.format(median=_pct(median)))
     n_ratio = int(cs.ratioVsMedian.notna().sum())
-    st.caption(_md(f"מוצגים {n_ratio:,} מתוך {len(cs):,} המחוזות בסינון: רק מחוזות עם נזק של $1M לפחות ויחס מימון "
-                   "בין 25% ל-100%. החציון מחושב מחדש לכל סינון."))
+    st.caption(_md(f"{n_ratio:,} מתוך {len(cs):,} המחוזות (נזק של $1M לפחות)."))
     if n_ratio:
         st.plotly_chart(scatter_figure(cs, median, selected, searched), use_container_width=True, theme=None,
                         key="county_scatter", on_select=_on_scatter_select, selection_mode=("box", "lasso"))
@@ -582,7 +542,3 @@ def render(t: dict, f: D.Filters) -> None:
                         f"{_money(sel.federal.sum())} · יחס מימון משוקלל {_pct(pooled)}"))
         st.dataframe(county_table(sel), hide_index=True, use_container_width=True)
     st.button("ניקוי בחירה", on_click=_clear_selection, disabled=sel.empty, key="geo_clear_selection")
-    with st.expander("הצגה כטבלה"):
-        pts = cs.dropna(subset=["ratioVsMedian"])
-        st.dataframe(county_table(pts.iloc[pts.ratioVsMedian.abs().argsort()[::-1]]), hide_index=True,
-                     use_container_width=True)

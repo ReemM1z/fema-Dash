@@ -22,28 +22,13 @@ MIN_D = 3                    # smaller circles would be invisible
 ROW_PX = MAX_D + LABEL_PX + 2  # a label fits between two largest circles, one above the other
 KEY_PX, KEY_GAP_PX = 70, 24  # strip above the rows: the size key, then room for the top row's labels
 MARGIN_T, MARGIN_B = 10, 60
-TOTAL_COL = "נזק כולל בשנה"
 
-EXPLANATION = """
-**מה רואים.** כל שורה היא סוג אסון וכל עמודה היא שנה. ככל שהעיגול גדול יותר, הנזק המוערך גדול יותר: עלות
-השיקום של תשתיות ציבוריות שנפגעו באסונות מהסוג הזה, שהוכרזו באותה שנה. המקרא שמעל הגרף מראה איזה סכום כל גודל מייצג.
-
-**השאלה.** באילו שנים הנזק קפץ, ואיזה סוג אסון אחראי לכל קפיצה? עיגול גדול הוא קפיצה: העמודה שלו אומרת מתי,
-והשורה אומרת מי אחראי. השנה והסכום כתובים מעל העיגולים הגדולים ביותר, ומעל
-שנת השיא של כל סוג אסון.
-
-**איך לקרוא.** קריאה לאורך שורה מראה אם סוג אסון פוגע כל שנה או רק בשנים בודדות. מעבר עם העכבר על עיגול מציג את
-הסכום ואת חלקו בנזק של אותה שנה. במצב "אחוז מהנזק השנתי" שטח העיגול הוא החלק של הסוג בנזק של אותה שנה, וכך
-רואים מי הוביל גם בשנים רגועות.
-"""
+EXPLANATION = ("כל שורה היא סוג אסון וכל עמודה היא שנה, וגודל העיגול הוא הנזק. עיגול גדול הוא קפיצה: העמודה "
+               "אומרת מתי, והשורה אומרת איזה סוג אסון אחראי.")
 
 
 def pct(x):
     return "<1%" if 0 < x < 0.005 else f"{x:.0%}"
-
-
-def money_cell(x):
-    return fmt_money(x) if x else "$0"
 
 
 def tint(color, a=INCOMPLETE_OPACITY):
@@ -149,20 +134,10 @@ def damage_figure(df, percent=False):
     return fig
 
 
-def damage_table(df, percent=False):
-    """Years x groups (Hebrew headers, GROUP_ORDER) as money or shares, plus the year's total damage."""
-    df = with_shares(df)
-    out = df.pivot(index="year", columns="disasterGroup", values="share" if percent else "damage")
-    out = out[[g for g in GROUP_ORDER if g in out.columns]].rename(columns=GROUP_LABELS)
-    out[TOTAL_COL] = df.groupby("year").damage.sum()
-    out.index = [f"{y} ({year_note(y)})" if year_note(y) else str(y) for y in out.index]
-    return out.rename_axis(index="שנה", columns=None)
-
-
 def render(t, f):
     st.header("אילו סוגי אסון אחראים לקפיצות בנזק?", anchor="damage-types")
     st.markdown(finding("damage_types"))
-    st.markdown(EXPLANATION)
+    st.caption(EXPLANATION)
     df = damage_by_year_group(t, f)
     if df.empty or df.damage.sum() <= 0:
         st.info(f"נתוני הנזק מתחילים ב-{MONEY_FROM}. בחרו בסרגל הצד טווח שנים שמגיע לפחות עד {MONEY_FROM}."
@@ -171,19 +146,12 @@ def render(t, f):
         return
     notes = []
     if f.years[0] < MONEY_FROM:
-        notes.append(f"נתוני הנזק מתחילים ב-{MONEY_FROM}, ולכן הגרף מתחיל בשנה זו.")
+        notes.append(f"הנזק מוצג מ-{MONEY_FROM}.")
     if f.years[1] >= FUNDING_INCOMPLETE_FROM:
-        notes.append(f"העיגולים מ-{FUNDING_INCOMPLETE_FROM} ואילך בהירות יותר: האסונות האלה עדיין מקבלים מימון, והנזק "
-                     "שלהם עוד יגדל" + (f", ו-{PARTIAL_YEAR} היא שנה חלקית." if f.years[1] >= PARTIAL_YEAR else "."))
+        notes.append(f"עיגולים בהירים (מ-{FUNDING_INCOMPLETE_FROM}): אסונות שעדיין מקבלים מימון.")
     if notes:
         st.caption("  \n".join(notes))
     percent = st.radio("הצגת הנזק", MODES, horizontal=True, key="damage_mode") == MODES[1]
     st.plotly_chart(damage_figure(df, percent), use_container_width=True, theme=None, key="damage_chart")
     if df[(df.year == 2001) & (df.disasterGroup == "Fire")].damage.sum() > 1e9:  # DR-1391-NY, filed as Fire
-        st.caption("הנזק משריפות ב-2001 הוא כמעט כולו מתקפת 11 בספטמבר בניו יורק, ש-FEMA רשמה כאסון מסוג Fire "
-                   "(Fires and Explosions).")
-    with st.expander("הצגה כטבלה"):
-        table = damage_table(df, percent)
-        groups = [c for c in table.columns if c != TOTAL_COL]
-        st.dataframe(table.style.format(pct if percent else money_cell, subset=groups)
-                     .format(money_cell, subset=[TOTAL_COL]), use_container_width=True)
+        st.caption("הנזק משריפות ב-2001 הוא כמעט כולו מתקפת 11 בספטמבר.")

@@ -38,29 +38,12 @@ _STEPS = [c for _, c in SEQUENTIAL_BLUE[3:]]  # palest steps dropped: they vanis
 YEAR_SCALE = [[i / (len(_STEPS) - 1), c] for i, c in enumerate(_STEPS)]
 NOTE_FONT = dict(size=12, color=INK_2)
 
-EXPLAIN_A = """
-- **מה רואים:** גרף 1: מספר ההכרזות בכל שנה לפי סוג ההכרזה (1953–2026). גרף 2: הנזק (עלות השיקום המוערכת של
-  התשתיות) והמימון הפדרלי שאושר. גרף 3: החלק שהממשל הפדרלי מימן מתוך הנזק. גרפים 2 ו-3 מתחילים ב-1999,
-  השנה הראשונה עם נתוני כסף מלאים.
-- **השאלות:** האם מספר ההכרזות, הנזק והמימון עולים יחד? האם החלק הפדרלי גדל עם השנים?
-- **איך קוראים:** את הנזק ואת החלק הפדרלי משווים לאורך קו אנכי אחד. הקו המקווקו מסמן 75%, החלוקה הסטנדרטית: FEMA מממנת לפחות
-  75% מעלות השיקום. במצב "מדד" שלוש הסדרות מוצגות על ציר אחד, כך שאפשר להשוות את קצב העלייה שלהן ישירות.
-- **אינטראקציה:** גוררים לרוחב על הגרף כדי לבחור טווח שנים. גרירה קצרה בתוך שנה אחת בוחרת אותה בלבד. הבחירה מסננת את כל העמודים ומעדכנת את המחוון בסרגל
-  הצד. מעבר עם העכבר מעל שנה מציג את הערכים שלה. לחיצה על סוג הכרזה במקרא מסתירה אותו.
-"""
-EXPLAIN_INDEX = (
-    f"כל סדרה מחולקת בממוצע שלה בשנים {INDEX_BASE_YEARS[0]}–{INDEX_BASE_YEARS[1]} ומוכפלת ב-100, ומוחלקת בממוצע נע של "
-    f"{INDEX_SMOOTH} שנים כדי ששנת שיא אחת (2017) לא תסתיר את המגמה. הציר לוגריתמי: שיפוע שווה = קצב גידול שווה. "
-    f"קו מעל 100 = יותר מבשנות הבסיס. הנזק והמימון מוצגים עד {FUNDING_INCOMPLETE_FROM - 1} (אחר כך המימון עוד לא "
-    "הושלם), וההכרזות עד 2025 (2026 חלקית).")
-EXPLAIN_B = """
-- **מה רואים:** כל נקודה היא שנה. ככל שהנקודה ימינה יותר, הנזק באותה שנה גדול יותר. ככל שהיא גבוהה יותר,
-  הממשל הפדרלי מימן חלק גדול יותר מהנזק.
-- **השאלה:** האם החלק הפדרלי תלוי בחומרת השנה או במדיניות? אם הנקודות עולות משמאל לימין, הממשל מממן יותר
-  בשנים קשות. אם השנים האחרונות (הכחולות הכהות) גבוהות גם כשהנזק בינוני, השינוי הוא במדיניות.
-- **איך קוראים:** ציר הנזק לוגריתמי, כדי ששנות שיא כמו 2017 לא ידחסו את שאר השנים. השנים בטווח הנבחר צבועות
-  בכחול (כהה יותר = מאוחרת יותר), ושנים מחוץ לטווח אפורות. עיגול חלול = שנה שהמימון שלה עוד לא הושלם (2024 ואילך).
-"""
+EXPLAIN_A = ("למעלה: מספר ההכרזות בכל שנה לפי סוג. באמצע: הנזק והמימון הפדרלי מ-1999; למטה: החלק הפדרלי, "
+             "והקו המקווקו מסמן 75%. גרירה לרוחב על הגרף בוחרת טווח שנים.")
+EXPLAIN_INDEX = (f"כל סדרה מחולקת בממוצע שלה בשנים {INDEX_BASE_YEARS[0]}–{INDEX_BASE_YEARS[1]} (=100) ומוחלקת; "
+                 "הציר לוגריתמי, כך ששיפוע שווה הוא קצב גידול שווה.")
+EXPLAIN_B = ("כל נקודה היא שנה: ימינה = נזק גדול יותר (ציר לוגריתמי), למעלה = חלק פדרלי גדול יותר. "
+             "אם השנים האחרונות (כחול כהה) גבוהות גם כשהנזק בינוני, השינוי הוא במדיניות ולא בחומרה.")
 MODES = ["ערכים בפועל", "מדד (השוואת מגמות)"]
 LABEL_GAP_LOG = 0.07   # min vertical gap between the index chart's end labels, in log10 units (~18 px)
 INDEX_SERIES = [("total", "הכרזות", DECL_COLORS["DR"], "dot"), ("damage", DAMAGE_LABEL, TREND_DAMAGE, "solid"),
@@ -271,40 +254,6 @@ def index_figure(decl, money, years):
     return style_axes(fig)
 
 
-def index_table(decl, money):
-    df = index_series(decl, money)
-    df = df[df[["total_index", "damage_index", "federal_index"]].notna().any(axis=1)]
-    num = lambda s: s.map(lambda v: "—" if pd.isna(v) else f"{v:,.0f}")
-    return pd.DataFrame({"שנה": df.year, "הכרזות": num(df.total), "מדד הכרזות": num(df.total_index),
-                         "נזק": df.damage, "מדד נזק": num(df.damage_index),
-                         "מימון פדרלי": df.federal, "מדד מימון": num(df.federal_index)})
-
-
-def timeline_table(decl, money):
-    df = decl.merge(money, on="year", how="left")
-    note = np.select([df.partial.eq(True), df.incomplete.eq(True)], ["שנה חלקית, מימון חלקי", "מימון חלקי"], "")
-    return pd.DataFrame({"שנה": df.year, **{DECL_LABELS[d]: df[d] for d in DECL_TYPES}, "סה״כ הכרזות": df.total,
-                         "נזק": df.damage, "מימון פדרלי": df.federal, "חלק פדרלי": df.federalShare, "הערה": note})
-
-
-def scatter_table(money, years):
-    m = money[money.damage > 0]
-    return pd.DataFrame({"שנה": m.year, "נזק": m.damage, "חלק פדרלי": m.federalShare, "מימון פדרלי": m.federal,
-                         "בטווח הנבחר": np.where(m.year.between(*years), "כן", "לא"),
-                         "הערה": np.where(m.incomplete, "מימון חלקי", "")})
-
-
-TABLE_FORMATS = {"נזק": fmt_money, "מימון פדרלי": fmt_money, "חלק פדרלי": _pct}
-
-
-def _show_table(df):
-    # st.dataframe draws a missing number as "None" whatever the Styler says: a column with gaps goes in as text ("—")
-    fmts = {c: f for c, f in TABLE_FORMATS.items() if c in df.columns}
-    text = {c: df[c].map(lambda v, f=f: "—" if pd.isna(v) else f(v)) for c, f in fmts.items() if df[c].isna().any()}
-    st.dataframe(df.assign(**text).style.format({c: f for c, f in fmts.items() if c not in text}),
-                 hide_index=True, use_container_width=True)
-
-
 def _on_timeline_select():
     """Box brush on the timeline -> global "year_range". Callbacks run before the rerun, so setting the slider's
     key is allowed. Empty selections (a double-click clears the box) change nothing."""
@@ -327,8 +276,6 @@ def _on_timeline_select():
 def render(t: dict, f: Filters) -> None:
     st.header("מגמות לאורך זמן: האם ההכרזות עולות יחד עם הנזק והמימון?", anchor="trends")
     st.markdown(C.finding("trends"))
-    st.markdown("מספר הכרזות האסון בשנה זינק מאז שנות ה-50. החלק הזה בודק אם גם הנזק לתשתיות הציבוריות והמימון "
-                "הפדרלי גדלו באותו קצב, או שהעלייה משקפת שינוי במדיניות ההכרזה והמימון.")
     decl, money = yearly_declarations(t, f), yearly_money(t, f)
     if decl.total.sum() == 0:
         st.info("אין הכרזות שמתאימות למסננים שנבחרו. שנו את המסננים בסרגל הצד.")
@@ -338,7 +285,7 @@ def render(t: dict, f: Filters) -> None:
     span = f"{y0}–{y1}" if y0 < y1 else str(y0)
 
     st.subheader("הכרזות, נזק ומימון לאורך השנים")
-    st.markdown(EXPLAIN_A)
+    st.caption(EXPLAIN_A)
     indexed = st.radio("הצגה", MODES, horizontal=True, key="timeline_mode") == MODES[1]
     unit = f"דולרים של {C.CPI_BASE_YEAR}" if f.real_dollars else "דולרים נומינליים"
     no_index = False
@@ -353,22 +300,16 @@ def render(t: dict, f: Filters) -> None:
         elif missing:
             st.info(f"אין מדד לסדרות האלה, כי אין להן נתונים בשנות הבסיס: {', '.join(missing)}.")
     else:
-        st.caption(f"הטווח הנבחר ({span}) מוצלל באפור. אסונות מ-{FUNDING_INCOMPLETE_FROM} ואילך עדיין מקבלים מימון, "
-                   f"ולכן הם מוצגים בהיר, ו-{PARTIAL_YEAR} היא שנה חלקית.")
+        st.caption(f"הטווח הנבחר ({span}) מוצלל באפור; מ-{FUNDING_INCOMPLETE_FROM} המימון עוד חלקי (בהיר).")
     if not has_money:
         st.info("אין נתוני מימון לבחירה הזו: להכרזות FM אין כספי PA. מוצג רק מספר ההכרזות.")
     if not no_index:
         figure = index_figure(decl, money, f.years) if indexed else timeline_figure(decl, money, f.years, unit)
         st.plotly_chart(figure, use_container_width=True, theme=None, key="timeline_chart",
                         on_select=_on_timeline_select, selection_mode="box")
-        with st.expander("הצגה כטבלה"):
-            if indexed:
-                _show_table(index_table(decl, money))
-            else:
-                _show_table(timeline_table(decl, money))
 
     st.subheader("חומרה או מדיניות? החלק הפדרלי מול גובה הנזק")
-    st.markdown(EXPLAIN_B)
+    st.caption(EXPLAIN_B)
     if not has_money:
         st.info("אין נתוני מימון לבחירה הזו, ולכן אין נקודות להציג.")
         return
@@ -376,5 +317,3 @@ def render(t: dict, f: Filters) -> None:
         st.info(f"בטווח הנבחר ({span}) אין נתוני כסף: הם מתחילים ב-{MONEY_FROM}. "
                 "הנקודות האפורות מציגות את כל שנות הכסף להקשר.")
     st.plotly_chart(share_scatter_figure(money, f.years), use_container_width=True, theme=None, key="trends_scatter")
-    with st.expander("הצגה כטבלה"):
-        _show_table(scatter_table(money, f.years))

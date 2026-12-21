@@ -50,11 +50,11 @@ def test_user_session(open_page):
     for years in [(C.FIRST_YEAR, C.LAST_YEAR), (2024, 2026)]:
         at.slider(key="year_range").set_value(years)
         assert len(all_charts(at, open_page, years)) == 7 and sum(m.label.endswith("*") for m in at.metric) == 3
-    at.multiselect(key="decl_types").set_value(["EM"])
+    at.button_group(key="decl_types").set_value(["EM"])
     run(at, "EM only")
-    at.multiselect(key="groups").set_value(["Flood"])
+    at.button_group(key="groups").set_value(["Flood"])
     run(at, "EM floods")
-    at.multiselect(key="groups").set_value([])
+    at.button_group(key="groups").set_value([])
     run(at, "no groups")
     assert len(at.warning) == 1 and not charts(at) and not at.metric
 

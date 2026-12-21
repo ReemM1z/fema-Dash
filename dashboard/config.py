@@ -139,6 +139,9 @@ def finding(view):
     return f"**מה מצאנו** (1999–2023, בלי קורונה, בלי קשר למסננים): {FINDINGS[view]}"
 
 
+SIDEBAR_PX = 250              # the filters panel: fixed width, the reader cannot drag it wider
+NAV_KEY = "page_nav"          # key of the page pills (app.py); its container gets the class st-key-page_nav
+
 # Injected once by app.py. Hebrew text runs right-to-left; Plotly charts, dataframes and the slider track stay
 # LTR (an inherited rtl flips SVG text anchors). Multiselect chips are gray so that blue keeps its data meaning.
 RTL_CSS = f"""<style>
@@ -169,10 +172,34 @@ RTL_CSS = f"""<style>
 [data-testid="stMultiSelect"] [data-baseweb="tag"] > span:first-child {{max-width: none;}}
 [data-testid="stMultiSelect"] [data-baseweb="tag"] > span:last-child {{margin-left: 0; margin-right: 8px;}}
 [data-testid="stMultiSelect"] [data-tag] > button {{padding-left: 0; padding-right: 8px;}}
-/* the page menu: roomier rows; the open page is a white pill with a blue number (aria-current: newer Streamlit only) */
-[data-testid="stSidebarNavLink"] {{padding-top: .5rem; padding-bottom: .5rem; font-size: 1rem;}}
-[data-testid="stSidebarNavLink"][aria-current="page"] {{background-color: {SURFACE}; box-shadow: 0 1px 4px rgba(0, 0, 0, .18);}}
-[data-testid="stSidebarNavLink"][aria-current="page"] [data-testid="stIconMaterial"] {{color: #257de0;}}
+/* the filters: a fixed, narrow panel on the right (no drag-to-resize), with small controls */
+[data-testid="stAppViewContainer"] {{flex-direction: row-reverse;}}
+[data-testid="stSidebar"][aria-expanded="true"] {{width: {SIDEBAR_PX}px !important; min-width: {SIDEBAR_PX}px !important;
+  max-width: {SIDEBAR_PX}px !important;}}
+[data-testid="stSidebar"] div[style*="col-resize"] {{display: none !important;}}
+/* ... so its open/close arrows sit on the right and point the other way */
+[data-testid="stToolbar"] > div:has([data-testid="stExpandSidebarButton"]) {{flex-direction: row-reverse;}}
+:is([data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapseButton"]) [data-testid="stIconMaterial"] {{transform: scaleX(-1);}}
+[data-testid="stSidebarContent"] {{padding: 0;}}
+[data-testid="stSidebarUserContent"] {{padding: 0 .75rem 1.5rem;}}
+[data-testid="stSidebarUserContent"] h2 {{font-size: 1.1rem; padding: 0;}}
+[data-testid="stSidebarUserContent"] :is(p, label, [data-testid="stWidgetLabel"] p, button) {{font-size: .82rem;}}
+[data-testid="stSidebarUserContent"] [data-testid="stVerticalBlock"] {{gap: .55rem;}}
+/* type filters: small toggle pills, gray when on (blue keeps its data meaning), outlined and faded when off */
+[data-testid="stSidebarUserContent"] [data-testid="stButtonGroup"] > div {{gap: .3rem;}}
+[data-testid="stSidebarUserContent"] [data-testid="stButtonGroup"] button {{min-height: 0; padding: .1rem .6rem;}}
+[data-testid="stSidebarUserContent"] [data-testid="stButtonGroup"] button p {{font-size: .76rem;}}
+[data-testid="stSidebarUserContent"] [data-testid="stBaseButton-pillsActive"] {{background-color: {GRID}; border-color: {INK_2}; color: {INK};}}
+[data-testid="stSidebarUserContent"] [data-testid="stBaseButton-pills"] {{color: #8c8c8c; border-style: dashed;}}
+[data-testid="stSidebarUserContent"] [data-testid="stButton"] button {{min-height: 0; padding: .2rem .5rem;}}
+[data-testid="stSidebarUserContent"] [data-testid="stSliderTickBar"], [data-testid="stSidebarUserContent"] [data-testid="stSliderThumbValue"] {{font-size: .75rem;}}
+[data-testid="stExpander"] summary [data-testid="stIconMaterial"] {{margin-left: .35rem;}}
+/* in-page choices (radios, selectboxes) small too */
+[data-testid="stMain"] :is([data-testid="stRadio"], [data-testid="stSelectbox"]) :is(p, label) {{font-size: .85rem;}}
+/* the page menu: a row of rounded pills at the top of every page, the open page in blue */
+[data-testid="stButtonGroup"] {{direction: rtl;}}
+.st-key-{NAV_KEY} [data-testid="stButtonGroup"] > div {{justify-content: flex-start; gap: .4rem;}}
+.st-key-{NAV_KEY} button {{border-radius: 999px !important; padding: .3rem .95rem; font-size: .95rem;}}
 [data-testid="stPageLink"] p {{font-weight: 600;}}
 /* opening-page cards: the title starts at the text's right edge (undo the link's side padding), equal heights */
 [data-testid="stPageLink"] a {{position: relative; right: -.5rem;}}

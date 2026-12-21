@@ -101,7 +101,7 @@ def test_damage_summary():
     assert S.damage_summary(md, (1953, 2026)).startswith("**81% מהנזק** בשנים 1999–2026 ")   # money starts 1999
 
 
-@pytest.mark.parametrize("kw, charts, infos, tables", [
+@pytest.mark.parametrize("kw, charts, infos, tables", [   # tables: 2 = with money, 1 = declarations only (the old table count)
     ({}, 1, 0, 2),
     (ALL_COVID, 1, 0, 2),
     (dict(groups=("Flood",)), 1, 0, 2),
@@ -114,7 +114,7 @@ def test_damage_summary():
 def test_render(kw, charts, infos, tables):
     at = AppTest.from_string(SCRIPT.format(root=str(config.ROOT), kw=kw)).run(timeout=180)
     assert not at.exception
-    assert (len(at.get("plotly_chart")), len(at.info), len(at.dataframe)) == (charts, infos, tables)
+    assert (len(at.get("plotly_chart")), len(at.info), len(at.dataframe)) == (charts, infos, 0)   # no tables
     assert at.header[0].value == "מתי בשנה פוגע כל סוג אסון, ומתי נגרם הנזק?"
     y0, y1 = kw.get("years", config.DEFAULT_YEARS)
     money = tables == 2
