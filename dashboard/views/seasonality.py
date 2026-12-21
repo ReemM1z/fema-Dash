@@ -12,7 +12,7 @@ from dashboard.data import monthly_damage, monthly_declaration_share
 MONTHS_FULL = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני",
                "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"]
 SEASONS = {"חורף": [12, 1, 2], "אביב": [3, 4, 5], "קיץ": [6, 7, 8], "סתיו": [9, 10, 11]}   # meteorological seasons
-ROW_PX, BAR_PX, GAP_PX, MARGIN_T, MARGIN_B = 34, 150, 56, 78, 50
+ROW_PX, BAR_PX, GAP_PX, MARGIN_T, MARGIN_B = 38, 160, 60, 82, 54
 TITLES = ["חלק ההכרזות של כל סוג אסון בכל עונה", "חלק מהנזק לפי חודש"]
 
 EXPLANATION = ("למעלה: איך ההכרזות של כל סוג אסון מתחלקות בין ארבע העונות (כל שורה = 100%), לפי חודש תחילת "
@@ -56,7 +56,7 @@ def seasonality_figure(ms, md=None):
         fig.add_annotation(text=rtl(f"<b>{season}</b>") + f"<br><span style='color:{INK_2}'>"
                            + rtl(f"{MONTHS_HE[months[0] - 1]}–{MONTHS_HE[months[-1] - 1]}") + "</span>",
                            x=0.5, xref=f"x{col if col > 1 else ''} domain", y=1, yref="paper", yanchor="bottom",
-                           showarrow=False, font=dict(size=13, color=INK))
+                           showarrow=False, font=dict(size=15, color=INK))
         if md is not None:
             d = md.set_index("month").loc[months]
             fig.add_trace(go.Bar(
@@ -67,10 +67,10 @@ def seasonality_figure(ms, md=None):
                 hovertemplate=rtl("<b>%{x}</b><br>חלק מהנזק: %{y:.1%}<br>נזק: %{customdata}") + "<extra></extra>"),
                 row=2, col=col)
             fig.update_xaxes(title=dict(text=rtl(f"{season}: <b>{d.share.sum():.0%}</b> מהנזק"),
-                                        font=dict(size=13, color=INK)), row=2, col=col)
+                                        font=dict(size=15, color=INK)), row=2, col=col)
 
     for r in range(len(heights)):   # panel titles, right-aligned for Hebrew reading; row 1 clears the season names
-        fig.add_annotation(text=rtl(TITLES[r]), showarrow=False, font=dict(size=13, color=INK),
+        fig.add_annotation(text=rtl(TITLES[r]), showarrow=False, font=dict(size=15, color=INK),
                            x=1, xref="paper", xanchor="right", yanchor="bottom", yshift=20 if r else 48,
                            y=fig.layout[f"yaxis{5 if r else ''}"].domain[1], yref="paper")
     fig.update_layout(base_layout(height=paper + MARGIN_T + MARGIN_B, margin=dict(l=10, r=10, t=MARGIN_T, b=MARGIN_B),

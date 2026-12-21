@@ -36,7 +36,7 @@ SHARE_LABEL = "חלק פדרלי"
 STANDARD_SHARE = 0.75
 _STEPS = [c for _, c in SEQUENTIAL_BLUE[3:]]  # palest steps dropped: they vanish on white beside the gray context
 YEAR_SCALE = [[i / (len(_STEPS) - 1), c] for i, c in enumerate(_STEPS)]
-NOTE_FONT = dict(size=12, color=INK_2)
+NOTE_FONT = dict(size=14, color=INK_2)
 
 EXPLAIN_A = ("למעלה: מספר ההכרזות בכל שנה לפי סוג. באמצע: הנזק והמימון הפדרלי מ-1999; למטה: החלק הפדרלי, "
              "והקו המקווקו מסמן 75%. גרירה לרוחב על הגרף בוחרת טווח שנים.")
@@ -85,7 +85,7 @@ def timeline_figure(decl, money, years, unit=""):
                                         _rtl("2. עלות השיקום המוערכת (נזק) והמימון הפדרלי בשנה"
                                              + (f", {unit}" if unit else "")),
                                         _rtl("3. החלק הפדרלי מתוך הנזק")])
-    fig.for_each_annotation(lambda a: a.update(x=1, xanchor="right", font=dict(size=14, color=INK)))
+    fig.for_each_annotation(lambda a: a.update(x=1, xanchor="right", font=dict(size=16, color=INK)))
 
     for dt in DECL_TYPES:  # DR sits on the baseline; a type with no declarations in the filter stays out of the legend
         if not decl[dt].any():
@@ -165,7 +165,7 @@ def share_scatter_figure(money, years):
     for sel, color in ((~inside, dict(color=CONTEXT_COLOR)), (inside, year_color)):
         fig.add_scatter(x=m.damage[sel], y=m.federalShare[sel], mode="markers", showlegend=False,
                         customdata=custom[sel], hovertemplate=hover,
-                        marker=dict(size=11, symbol=symbol[sel], line=dict(color=SURFACE, width=1.5), **color))
+                        marker=dict(size=13, symbol=symbol[sel], line=dict(color=SURFACE, width=1.5), **color))
     s = m[inside]
     if len(s):  # selective labels: first and last selected year, max damage, max and min share
         picks = {s.year.min(), s.year.max(), s.loc[s.damage.idxmax(), "year"],
@@ -235,7 +235,7 @@ def index_figure(decl, money, years):
         ends[i][0] = max(ends[i][0], ends[i - 1][0] + LABEL_GAP_LOG)
     for y, x, label, color in ends:
         fig.add_annotation(x=x, y=y, text=_rtl(label), xanchor="left", xshift=6, showarrow=False,
-                           font=dict(size=12, color=color))
+                           font=dict(size=14, color=color))
     fig.add_hline(y=100, line=dict(color=INK_2, width=1.5, dash="dash"), layer="below",
                   annotation=dict(text=_rtl(f"100 = ממוצע {INDEX_BASE_YEARS[0]}–{INDEX_BASE_YEARS[1]}"), font=NOTE_FONT),
                   annotation_position="top left")

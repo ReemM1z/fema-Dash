@@ -14,7 +14,7 @@ from dashboard.data import damage_by_year_group
 
 MODES = ["סכום ($)", "אחוז מהנזק השנתי"]
 INCOMPLETE_OPACITY = 0.4   # years from FUNDING_INCOMPLETE_FROM on: their color at this opacity over white
-LABEL_PX = 36                # the two label lines over a circle
+LABEL_PX = 40                # the two label lines over a circle
 MAX_D, MAX_D_SHARE = 46, 34  # largest circle; shares are often large in neighbouring years, so about one column wide
 POWER, POWER_SHARE = 0.3, 0.5  # diameter = value ** power. 0.5 = true area, but damage spans $2M-$110B, which would
 #                              draw half of the circles at MIN_D; 0.3 separates them and keeps the jumps
@@ -96,7 +96,7 @@ def damage_figure(df, percent=False):
             marker=dict(size=diameter(d.share if percent else d.damage, top, percent), opacity=1,
                         color=np.where(d.year >= FUNDING_INCOMPLETE_FROM, tint(GROUP_COLORS[g]), GROUP_COLORS[g]),
                         line=dict(color=SURFACE, width=1)),
-            text=d.label, textposition="top center", textfont=dict(size=12, color=INK), cliponaxis=False,
+            text=d.label, textposition="top center", textfont=dict(size=14, color=INK), cliponaxis=False,
             customdata=d[["damage_txt", "share_txt", "total_txt", "note"]].to_numpy(),
             hovertemplate=("%{x} · " + GROUP_LABELS[g] + "<br><b>%{customdata[0]}</b> נזק"
                            "<br>חלק מהנזק השנתי: %{customdata[1]}<br>%{customdata[2]} נזק כולל בשנה"
@@ -105,17 +105,17 @@ def damage_figure(df, percent=False):
     values, texts = size_key(top, percent)
     fig.add_scatter(
         x=[0.88 - 0.15 * i for i in range(len(values))], y=[0] * len(values), xaxis="x2", yaxis="y2", uid="size key",
-        mode="markers+text", text=texts, textposition="middle right", textfont=dict(size=12, color=INK_2),
+        mode="markers+text", text=texts, textposition="middle right", textfont=dict(size=14, color=INK_2),
         marker=dict(size=[diameter(v, top, percent) for v in values], opacity=1, color=AXIS, line_width=0),
         hoverinfo="skip", cliponaxis=False)
     fig.add_annotation(x=1, xref="paper", xanchor="right", y=1, yref="paper", yanchor="top", showarrow=False,
                        text="מקרא: חלק מהנזק השנתי" if percent else "מקרא: הנזק לפי גודל העיגול",
-                       font=dict(size=13, color=INK))
+                       font=dict(size=15, color=INK))
     if years and years[-1] >= FUNDING_INCOMPLETE_FROM:  # tinted years always sit at the right end
         first = max(years[0], FUNDING_INCOMPLETE_FROM)
         span = str(first) if first == years[-1] else f"{first}-{years[-1]}"
         fig.add_annotation(x=years[-1] + 0.5, xanchor="right", y=0, yref="paper", yanchor="top", yshift=-24,
-                           text=f"מימון חלקי: {span}", showarrow=False, font=dict(size=11, color=INK_2))
+                           text=f"מימון חלקי: {span}", showarrow=False, font=dict(size=13, color=INK_2))
 
     paper = ROW_PX * len(groups) + KEY_GAP_PX + KEY_PX
     fig.update_layout(base_layout(height=paper + MARGIN_T + MARGIN_B, showlegend=False,
