@@ -69,7 +69,7 @@ def test_user_session(open_page):
     open_page(at, "damage_types")
     at.radio(key="damage_mode").set_value("אחוז מהנזק השנתי")
     run(at, "percent damage")
-    assert "שטח העיגול יחסי לחלק של סוג האסון" in texts(at)
+    assert at.radio(key="damage_mode").value == "אחוז מהנזק השנתי" and len(at.get("plotly_chart")) == 1
 
     open_page(at, "geography")
     assert at.radio(key="map_measure").value == geography.MEASURE_RATIO        # choices survive a visit elsewhere

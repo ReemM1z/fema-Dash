@@ -8,7 +8,7 @@ import numpy as np
 import plotly.graph_objects as go
 import streamlit as st
 
-from dashboard.config import (AXIS, CPI_BASE_YEAR, FUNDING_INCOMPLETE_FROM, GROUP_COLORS, GROUP_LABELS, GROUP_ORDER, INK,
+from dashboard.config import (AXIS, FUNDING_INCOMPLETE_FROM, GROUP_COLORS, GROUP_LABELS, GROUP_ORDER, INK,
                               INK_2, MONEY_FROM, PARTIAL_YEAR, SURFACE, base_layout, finding, fmt_money, style_axes)
 from dashboard.data import damage_by_year_group
 
@@ -18,7 +18,7 @@ LABEL_PX = 36                # the two label lines over a circle
 MAX_D, MAX_D_SHARE = 46, 34  # largest circle; shares are often large in neighbouring years, so about one column wide
 POWER, POWER_SHARE = 0.3, 0.5  # diameter = value ** power. 0.5 = true area, but damage spans $2M-$110B, which would
 #                              draw half of the circles at MIN_D; 0.3 separates them and keeps the jumps
-MIN_D = 3                    # smaller circles would be invisible; the caption states the limit
+MIN_D = 3                    # smaller circles would be invisible
 ROW_PX = MAX_D + LABEL_PX + 2  # a label fits between two largest circles, one above the other
 KEY_PX, KEY_GAP_PX = 70, 24  # strip above the rows: the size key, then room for the top row's labels
 MARGIN_T, MARGIN_B = 10, 60
@@ -170,10 +170,6 @@ def render(t, f):
                 "אין נתוני נזק לסינון הנוכחי. בדקו את סוגי ההכרזה והאסון בסרגל הצד (להכרזות FM אין כספי PA).")
         return
     notes = []
-    if f.years[0] <= 2020 <= f.years[1] and "Biological" in f.groups:  # COVID = the Biological group, all in 2020
-        notes.append("הקורונה כלולה (המתג בסרגל הצד), ולכן רוב הנזק של 2020 שייך לסוג ביולוגי (קורונה)."
-                     if f.include_covid else
-                     "הקורונה לא כלולה כברירת מחדל. אם מפעילים אותה במתג שבסרגל הצד, היא מכסה את רוב הנזק של 2020.")
     if f.years[0] < MONEY_FROM:
         notes.append(f"נתוני הנזק מתחילים ב-{MONEY_FROM}, ולכן הגרף מתחיל בשנה זו.")
     if f.years[1] >= FUNDING_INCOMPLETE_FROM:
@@ -182,13 +178,6 @@ def render(t, f):
     if notes:
         st.caption("  \n".join(notes))
     percent = st.radio("הצגת הנזק", MODES, horizontal=True, key="damage_mode") == MODES[1]
-    unit = f"דולרים של {CPI_BASE_YEAR}" if f.real_dollars else "דולרים נומינליים"
-    st.caption("שטח העיגול יחסי לחלק של סוג האסון בנזק של אותה שנה. "
-               f"חלק קטן מ-{(MIN_D / MAX_D_SHARE) ** 2:.1%} מוצג כנקודה בגודל קבוע." if percent else
-               f"הסכומים ב{unit}. סקלת הגדלים מרוככת כדי שיראו גם נזקים קטנים: הפער בין שני עיגולים קטן מהפער בנזק, "
-               "ולכן כדאי להשוות לפי המקרא. "
-               f"נזק קטן מ-{money_cell(df.damage.max() * (MIN_D / MAX_D) ** (1 / POWER))} מוצג כנקודה בגודל קבוע."
-               .replace("$", "\\$"))
     st.plotly_chart(damage_figure(df, percent), use_container_width=True, theme=None, key="damage_chart")
     if df[(df.year == 2001) & (df.disasterGroup == "Fire")].damage.sum() > 1e9:  # DR-1391-NY, filed as Fire
         st.caption("הנזק משריפות ב-2001 הוא כמעט כולו מתקפת 11 בספטמבר בניו יורק, ש-FEMA רשמה כאסון מסוג Fire "

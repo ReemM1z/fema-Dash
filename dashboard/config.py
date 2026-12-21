@@ -136,6 +136,9 @@ RTL_CSS = f"""<style>
 [data-testid="stButton"], [data-testid="stSidebarNavItems"], [data-testid="stPageLink"]
 {{direction: rtl; text-align: right;}}
 [data-testid="stPlotlyChart"], [data-testid="stDataFrame"], [data-baseweb="slider"] {{direction: ltr; text-align: left;}}
+/* Plotly's toolbar gets its own strip above the chart: at the top right it covered right-aligned titles and keys */
+:is([data-testid="stPlotlyChart"], .stPlotlyChart) {{padding-top: 28px;}}  /* the class is Streamlit 1.37's name */
+:is([data-testid="stPlotlyChart"], .stPlotlyChart) .modebar-container {{top: -28px !important;}}
 /* newer Streamlit left-aligns lists and shrinks radios, buttons and page links to their content, on the left */
 [data-testid="stMarkdownContainer"] :is(ul, ol, li) {{text-align: right;}}
 [data-testid="stMarkdownContainer"] :is(ul, ol) {{padding-left: 0; padding-right: 1.2rem;}}

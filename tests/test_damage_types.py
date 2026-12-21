@@ -142,11 +142,9 @@ def test_render(kw, charts):
         return
     years = kw.get("years", config.DEFAULT_YEARS)
     notes = " ".join(c.value for c in at.caption)
-    assert ("קורונה" in notes) == (years[0] <= 2020 <= years[1] and "groups" not in kw)   # only where it applies
-    assert ("הקורונה כלולה" in notes) == ("include_covid" in kw)
+    assert "קורונה" not in notes and "סקלת הגדלים" not in notes                 # removed at the user's request
     assert ("עדיין מקבלים מימון" in notes) == (years[1] >= config.FUNDING_INCOMPLETE_FROM)
     assert ("11 בספטמבר" in notes) == (years[0] <= 2001 and "groups" not in kw)
-    assert "מוצג כנקודה בגודל קבוע" in notes                             # the size floor is stated
     radio = at.radio(key="damage_mode")
     assert radio.options == D.MODES and radio.value == D.MODES[0]
     radio.set_value(D.MODES[1]).run(timeout=180)
