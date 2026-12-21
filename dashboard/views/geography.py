@@ -381,6 +381,13 @@ def _on_county_search(labels):
         st.session_state["map_state"] = None if state in OFF_MAP else state
 
 
+def _on_map_state(labels):
+    """Focusing on another state clears a searched county outside it, so the card and the map show one place."""
+    fips, state = st.session_state.get("county_search"), st.session_state["map_state"]
+    if fips and state and labels[fips][-2:] != state:
+        st.session_state["county_search"] = None
+
+
 # ---------- section ----------
 
 def _no_money_reason(f):
@@ -449,7 +456,8 @@ def render(t: dict, f: D.Filters) -> None:
                                   format_func=lambda x: labels.get(x, x), placeholder="חיפוש מחוז לפי שם...",
                                   on_change=_on_county_search, args=(labels,))
     state = c_state.selectbox("מיקוד במדינה", [s for s in STATE_NAMES if s not in OFF_MAP], index=None, key="map_state",
-                              format_func=_state_label, placeholder="כל ארה״ב")
+                              format_func=_state_label, placeholder="כל ארה״ב",
+                              on_change=_on_map_state, args=(labels,))
     selected = cs.fips[cs.fips.isin(st.session_state.get("selected_fips") or [])].tolist()
 
     bar_col, map_col = st.columns([2, 3], gap="medium")      # RTL: the map, the main view, on the right

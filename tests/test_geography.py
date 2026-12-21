@@ -249,3 +249,16 @@ def test_county_search_moves_the_map(monkeypatch, labels):
     fake["county_search"] = SAN_JUAN
     G._on_county_search(labels)
     assert fake["map_state"] is None
+
+
+def test_other_state_clears_the_searched_county(monkeypatch, labels):
+    fake = {"county_search": ORLEANS, "map_state": "LA"}
+    monkeypatch.setattr(G.st, "session_state", fake)
+    G._on_map_state(labels)
+    assert fake["county_search"] == ORLEANS            # its own state: kept
+    fake["map_state"] = None
+    G._on_map_state(labels)
+    assert fake["county_search"] == ORLEANS            # whole US: kept
+    fake["map_state"] = "TX"
+    G._on_map_state(labels)
+    assert fake["county_search"] is None               # another state: the card would contradict the map
