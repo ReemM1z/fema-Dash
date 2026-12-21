@@ -61,7 +61,8 @@ def test_default_figure(t):
     months = [m for season in S.SEASONS.values() for m in season]
     assert [m for tr in bottom for m in tr.x] == [config.MONTHS_HE[m - 1] for m in months]
     assert [v for tr in bottom for v in tr.y] == pytest.approx(md.set_index("month").share[months].tolist())
-    assert {tr.marker.color for tr in bottom} == {config.DAMAGE_COLOR}
+    colors = [c for tr in bottom for c in tr.marker.color]
+    assert len(colors) == 12 and config.green_red([1])[0] in colors           # the largest month is the reddest
     assert all(tr.hovertemplate.endswith("<extra></extra>") for tr in fig.data)
     autumn = md[md.month.isin([9, 10, 11])].share.sum()
     assert f"<b>{autumn:.0%}</b>" in fig.layout.xaxis8.title.text       # the season's total under its months

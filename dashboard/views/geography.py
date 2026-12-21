@@ -14,9 +14,9 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from dashboard import data as D
-from dashboard.config import (CONTEXT_COLOR, DIVERGING_RED_BLUE, FEDERAL_COLOR, FUNDING_INCOMPLETE_FROM,
+from dashboard.config import (CONTEXT_COLOR, DIVERGING_RED_BLUE, FUNDING_INCOMPLETE_FROM,
                               GROUP_LABELS, INK, INK_2, MIN_DAMAGE_FOR_RATIO, MONEY_FROM, NO_DATA, RATIO_RANGE,
-                              SEQUENTIAL_BLUE, SURFACE, base_layout, finding, fmt_money, style_axes)
+                              SEQUENTIAL_BLUE, SURFACE, base_layout, finding, fmt_money, green_red, style_axes)
 
 MEASURE_FEDERAL, MEASURE_RATIO = "מימון פדרלי ($)", "יחס מימון ביחס לחציון"
 RATIO_LIMIT = 0.3        # symmetric colour domain of ratioVsMedian (+-30 points); rarer extremes saturate
@@ -252,7 +252,7 @@ def state_bars_figure(ss, n=TOP_STATES):
     fig = go.Figure(go.Bar(
         x=top.federal, y=[_state_label(s) for s in top.state], orientation="h", text=money,
         textposition="outside", cliponaxis=False, constraintext="none", textfont=dict(color=INK, size=12),
-        marker=dict(color=FEDERAL_COLOR, cornerradius=4, line_width=0),
+        marker=dict(color=green_red(top.federal.tolist()), cornerradius=4, line_width=0),
         customdata=np.column_stack([[_money(v) for v in top.damage], [_pct(v) for v in top.statewideShare]]),
         hovertemplate="<b>%{y}</b><br>" + "<br>".join(_rtl(s) for s in [
             "מימון פדרלי: %{text}", "נזק משוער: %{customdata[0]}",

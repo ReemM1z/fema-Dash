@@ -16,10 +16,10 @@ import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
 
-from dashboard.config import (AXIS, CONTEXT_COLOR, DAMAGE_COLOR, DECL_COLORS, DECL_LABELS, DECL_TYPES,
-                              FEDERAL_COLOR, FIRST_YEAR, FUNDING_INCOMPLETE_FROM, INDEX_BASE_YEARS, INDEX_SMOOTH,
+from dashboard.config import (AXIS, CONTEXT_COLOR, DECL_COLORS, DECL_LABELS, DECL_TYPES,
+                              FIRST_YEAR, FUNDING_INCOMPLETE_FROM, INDEX_BASE_YEARS, INDEX_SMOOTH,
                               INK, INK_2, LAST_YEAR,
-                              MONEY_FROM, PARTIAL_YEAR, SELECTION_FILL, SEQUENTIAL_BLUE, SURFACE, base_layout,
+                              MONEY_FROM, PARTIAL_YEAR, SELECTION_FILL, SEQUENTIAL_BLUE, SURFACE, TREND_DAMAGE, TREND_FEDERAL, base_layout,
                               fmt_money, style_axes)
 from dashboard.data import Filters, yearly_declarations, yearly_money
 from dashboard import config as C
@@ -63,8 +63,8 @@ EXPLAIN_B = """
 """
 MODES = ["ערכים בפועל", "מדד (השוואת מגמות)"]
 LABEL_GAP_LOG = 0.07   # min vertical gap between the index chart's end labels, in log10 units (~18 px)
-INDEX_SERIES = [("total", "הכרזות", DECL_COLORS["DR"], "dot"), ("damage", DAMAGE_LABEL, DAMAGE_COLOR, "solid"),
-                ("federal", FEDERAL_LABEL, FEDERAL_COLOR, "solid")]
+INDEX_SERIES = [("total", "הכרזות", DECL_COLORS["DR"], "dot"), ("damage", DAMAGE_LABEL, TREND_DAMAGE, "solid"),
+                ("federal", FEDERAL_LABEL, TREND_FEDERAL, "solid")]
 
 
 def _rgba(hex_color, alpha):
@@ -118,14 +118,14 @@ def timeline_figure(decl, money, years, unit=""):
     m = money
     late = np.where(m.incomplete, " · מימון חלקי", "")
     # federal first: the unified hover lists traces in reverse (legend order follows the bar stack), so damage leads
-    for col, label, color in (("federal", FEDERAL_LABEL, FEDERAL_COLOR), ("damage", DAMAGE_LABEL, DAMAGE_COLOR)):
+    for col, label, color in (("federal", FEDERAL_LABEL, TREND_FEDERAL), ("damage", DAMAGE_LABEL, TREND_DAMAGE)):
         fill = dict(fill="tozeroy", fillcolor=_rgba(color, 0.12)) if col == "damage" else {}
         fig.add_scatter(x=m.year, y=m[col] / 1e9, mode="lines", line=dict(color=color, width=2), showlegend=False,
                         row=2, col=1, customdata=[f"{fmt_money(v)}  {label}{n}" for v, n in zip(m[col], late)],
                         hovertemplate="%{customdata}<extra></extra>", **fill)
     fig.add_scatter(x=m.year, y=m.federalShare, mode="lines+markers", showlegend=False, row=3, col=1,
-                    line=dict(color=FEDERAL_COLOR, width=2),
-                    marker=dict(size=8, color=FEDERAL_COLOR, line=dict(color=SURFACE, width=1.5)),
+                    line=dict(color=TREND_FEDERAL, width=2),
+                    marker=dict(size=8, color=TREND_FEDERAL, line=dict(color=SURFACE, width=1.5)),
                     customdata=[f"{_pct(v)}  {SHARE_LABEL}{n}" for v, n in zip(m.federalShare, late)],
                     hovertemplate="%{customdata}<extra></extra>")
     fig.add_hline(y=STANDARD_SHARE, row=3, col=1, line=dict(color=INK_2, width=1.5, dash="dash"), layer="below",

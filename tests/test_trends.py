@@ -41,7 +41,7 @@ def test_timeline_default(t):
     assert [b.marker.color for b in bars] == [config.DECL_COLORS[d] for d in config.DECL_TYPES]
     assert all(b.yaxis == "y" and len(b.x) == config.LAST_YEAR - config.FIRST_YEAR + 1 for b in bars)  # all years
     lines = {tr.line.color: tr for tr in fig.data if tr.yaxis == "y2"}
-    damage, federal = lines[config.DAMAGE_COLOR], lines[config.FEDERAL_COLOR]
+    damage, federal = lines[config.TREND_DAMAGE], lines[config.TREND_FEDERAL]
     assert damage.fill == "tozeroy" and federal.fill is None and damage.line.width == federal.line.width == 2
     assert list(damage.y) == pytest.approx((money.damage / 1e9).tolist())    # one $B axis for both
     share = next(tr for tr in fig.data if tr.yaxis == "y3")
@@ -71,7 +71,7 @@ def test_timeline_marks_incomplete_years(t):
     veil = [s for s in fig.layout.shapes if s.layer == "above"]          # lightens 2024+ on the money rows
     assert sorted(s.xref for s in veil) == ["x2", "x3"]
     assert {(s.x0, s.x1) for s in veil} == {(config.FUNDING_INCOMPLETE_FROM - 0.5, config.LAST_YEAR + 0.5)}
-    damage = next(tr for tr in fig.data if tr.yaxis == "y2" and tr.line.color == config.DAMAGE_COLOR)
+    damage = next(tr for tr in fig.data if tr.yaxis == "y2" and tr.line.color == config.TREND_DAMAGE)
     assert [c.endswith("מימון חלקי") for c in damage.customdata] == money.incomplete.tolist()
 
 

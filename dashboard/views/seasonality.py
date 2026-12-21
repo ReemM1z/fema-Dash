@@ -6,8 +6,8 @@ import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
 
-from dashboard.config import (AXIS, DAMAGE_COLOR, FUNDING_INCOMPLETE_FROM, GROUP_COLORS, GROUP_LABELS, GROUP_ORDER, INK,
-                              INK_2, MONEY_FROM, MONTHS_HE, PARTIAL_YEAR, SURFACE, base_layout, finding, fmt_money, style_axes)
+from dashboard.config import (AXIS, FUNDING_INCOMPLETE_FROM, GROUP_COLORS, GROUP_LABELS, GROUP_ORDER, INK,
+                              INK_2, MONEY_FROM, MONTHS_HE, PARTIAL_YEAR, SURFACE, base_layout, finding, fmt_money, green_red, style_axes)
 from dashboard.data import monthly_damage, monthly_declaration_share
 
 MONTHS_FULL = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני",
@@ -51,6 +51,7 @@ def seasonality_figure(ms, md=None):
     paper = sum(heights) + GAP_PX * (len(heights) - 1)
     fig = make_subplots(rows=len(heights), cols=4, shared_yaxes=True, row_heights=heights, horizontal_spacing=0.02,
                         vertical_spacing=GAP_PX / paper if md is not None else 0)
+    month_color = dict(zip(md.month, green_red(md.share.tolist()))) if md is not None else {}
     for col, (season, months) in enumerate(SEASONS.items(), 1):
         s = share[season]
         fig.add_trace(go.Bar(
@@ -70,7 +71,7 @@ def seasonality_figure(ms, md=None):
             d = md.set_index("month").loc[months]
             fig.add_trace(go.Bar(
                 x=[MONTHS_HE[m - 1] for m in months], y=d.share, width=0.5, showlegend=False,
-                marker=dict(color=DAMAGE_COLOR, cornerradius=4), text=[f"{v:.0%}" for v in d.share],
+                marker=dict(color=[month_color[m] for m in months], cornerradius=4), text=[f"{v:.0%}" for v in d.share],
                 textposition="outside", cliponaxis=False, constraintext="none", textfont=dict(color=INK_2),
                 customdata=[fmt_money(v) for v in d.damage],
                 hovertemplate=rtl("<b>%{x}</b><br>חלק מהנזק: %{y:.1%}<br>נזק: %{customdata}") + "<extra></extra>"),
