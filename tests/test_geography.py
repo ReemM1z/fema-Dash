@@ -149,7 +149,6 @@ def test_tables(t, default):
     ct = G.county_table(cs.sort_values("federal", ascending=False))
     assert list(ct.columns[:4]) == ["מחוז", "מדינה", "מימון פדרלי (מיליון $)", "נזק משוער (מיליון $)"]
     assert len(ct) == len(cs) and ct.iloc[0]["מימון פדרלי (מיליון $)"] == round(cs.federal.max() / 1e6, 2)
-    assert G.state_table(ss).iloc[0]["מדינה"] == "Puerto Rico (PR)"
     top = D.county_top_disasters(t, D.Filters(), ORLEANS)
     tt = G.top_disasters_table(top, cs.set_index("fips").damage[ORLEANS])
     assert len(tt) == 3 and tt.iloc[0]["שם"] == "HURRICANE KATRINA" and tt.iloc[0]["חלק מנזק המחוז"] == "96%"

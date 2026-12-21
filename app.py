@@ -17,6 +17,8 @@ DEFAULTS = {"year_range": C.DEFAULT_YEARS, "include_covid": False, "real_dollars
             "map_state": None}
 # Widgets that live on one page only: Streamlit drops their state when another page opens, unless it is set again.
 PAGE_WIDGETS = ["county_search", "map_state", "timeline_mode", "damage_mode", "map_measure"]
+NAV_KEY, NAV_TARGET = C.NAV_KEY, "page_nav_target"   # the page pills at the top, and the page a click asked for
+ORDERED = {"decl_types": C.DECL_TYPES, "groups": C.GROUP_ORDER}   # type filters kept in this order, whatever the click order
 
 # The menu pages after the opening page: view module (also the URL), menu title, the question it answers.
 PAGES = [("trends", "מגמות לאורך זמן", "האם ההכרזות עולות יחד עם הנזק והמימון?"),
@@ -46,12 +48,12 @@ def render_header():
         "ארבעה חלקים עונים על השאלה: מגמות לאורך זמן, סוגי האסון שמאחורי קפיצות הנזק, עונתיות ופיזור גיאוגרפי.")
     how.markdown(
         "**איך משתמשים**\n\n"
-        "- התפריט בסרגל הצד עובר בין חלקי הדשבורד. המסננים שמתחתיו חלים על כל העמודים ונשמרים במעבר, "
+        "- הכפתורים בראש הדף עוברים בין חלקי הדשבורד. המסננים בסרגל הצד חלים על כל העמודים ונשמרים במעבר, "
         "וגם בכתובת הדף: אפשר לרענן או לשלוח קישור לתצוגה המסוננת.\n"
         "- גרירת מלבן על ציר הזמן בחלק המגמות בוחרת טווח שנים.\n"
         "- סימון מחוזות (מלבן או לאסו) בגרף הפיזור של המחוזות מסמן אותם במפה.\n"
         "- התיבה 'איתור מחוז' בחלק הגיאוגרפי מוצאת מחוז לפי שמו ופותחת את כרטיס המחוז.\n"
-        "- מעבר עם העכבר מציג ערכים מדויקים, ו'הצגה כטבלה' מתחת לכל גרף פותחת את הנתונים.")
+        "- מעבר עם העכבר מציג ערכים מדויקים.")
 
 
 def state_to_params(s):
@@ -94,6 +96,22 @@ def reset_filters():
         st.session_state[key] = copy(value)
 
 
+def _keep_order(key):
+    """on_change of a type filter: a type removed and added again goes back to its place, not to the end."""
+    st.session_state[key] = [v for v in ORDERED[key] if v in st.session_state[key]]
+
+
+def _on_nav():
+    """on_click of a page pill: remember the page; main() switches to it (st.switch_page is a no-op in a callback)."""
+    st.session_state[NAV_TARGET] = st.session_state[NAV_KEY]
+
+
+def render_nav(pages, current):
+    """The page menu: one row of rounded pills above the page, the open page selected."""
+    st.session_state[NAV_KEY] = current.title   # a click elsewhere, a link or the browser's back button moved the page
+    st.pills("עמודים", [p.title for p in pages], key=NAV_KEY, on_change=_on_nav, label_visibility="collapsed")
+
+
 def sidebar_filters():
     """The global filters under their contract keys. None, after a warning, when no type or no group is chosen."""
     url = params_to_state(st.query_params)  # read once per session: a refresh or a shared link
@@ -118,15 +136,15 @@ def sidebar_filters():
             "כולל הכרזות קורונה", key="include_covid",
             help="167 הכרזות הקורונה (2020–2021) אחראיות ל-31% מכלל עלות השיקום (בדולרים נומינליים). כברירת מחדל הן מוסתרות, "
                  "כדי שלא יסתירו את שאר האסונות.")
-        types = st.multiselect(
-            "סוג הכרזה", C.DECL_TYPES, key="decl_types", format_func=C.DECL_LABELS.get,
-            placeholder="בחרו לפחות סוג אחד",
-            help="DR: אסון גדול, פותח את כל תוכניות הסיוע. EM: חירום, סיוע מוגבל (בעיקר פינוי פסולת ופעולות חירום). "
+        types = st.pills(
+            "סוג הכרזה", C.DECL_TYPES, selection_mode="multi", key="decl_types", format_func=C.DECL_LABELS.get,
+            on_change=_keep_order, args=("decl_types",),
+            help="לחיצה מסירה או מחזירה סוג. DR: אסון גדול, פותח את כל תוכניות הסיוע. EM: חירום, סיוע מוגבל (בעיקר פינוי פסולת ופעולות חירום). "
                  "FM: סיוע בכיבוי שריפה, בלי כסף PA, ולכן אינו משנה את גרפי הכסף.")
-        groups = st.multiselect(
-            "סוג אסון", C.GROUP_ORDER, key="groups", format_func=C.GROUP_LABELS.get,
-            placeholder="בחרו לפחות סוג אחד",
-            help="סוגי האירוע של FEMA (incidentType) מקובצים לשמונה קבוצות. 'ביולוגי' הוא הקורונה בלבד, "
+        groups = st.pills(
+            "סוג אסון", C.GROUP_ORDER, selection_mode="multi", key="groups", format_func=C.GROUP_LABELS.get,
+            on_change=_keep_order, args=("groups",),
+            help="לחיצה מסירה או מחזירה סוג. סוגי האירוע של FEMA (incidentType) מקובצים לשמונה קבוצות. 'ביולוגי' הוא הקורונה בלבד, "
                  "ולכן הוא ריק כשהקורונה מוסתרת.")
         st.button("איפוס מסננים", key="reset_filters", on_click=reset_filters, use_container_width=True,
                   help="חזרה לברירות המחדל (1999–2023, דולרים מתואמים, בלי קורונה, כל הסוגים) וניקוי סימון המחוזות והחיפוש.")
@@ -228,7 +246,12 @@ def main():
 
     view_pages = [st.Page(view_page(name), title=title, icon=f":material/counter_{i}:", url_path=name)
                   for i, (name, title, _) in enumerate(PAGES, 1)]
-    current = st.navigation([st.Page(home, title="עמוד פתיחה", icon=":material/home:", default=True), *view_pages])
+    pages = [st.Page(home, title="עמוד פתיחה", icon=":material/home:", default=True), *view_pages]
+    current = st.navigation(pages, position="hidden")   # the menu is the row of pills, not the sidebar
+    target = st.session_state.pop(NAV_TARGET, None)
+    if target and target != current.title:
+        st.switch_page(next(p for p in pages if p.title == target))
+    render_nav(pages, current)
     f = sidebar_filters()  # here and not inside a page, so the filters keep their values on every page
     if f is not None:
         with st.spinner("טוען נתונים…"):

@@ -55,8 +55,8 @@ def test_defaults_and_kpis(at):
     assert at.session_state["_filters"] == APP_DEFAULT
     assert at.slider(key="year_range").value == C.DEFAULT_YEARS
     assert at.toggle(key="include_covid").value is False and at.toggle(key="real_dollars").value is True
-    assert at.multiselect(key="decl_types").value == C.DECL_TYPES
-    assert at.multiselect(key="groups").value == C.GROUP_ORDER
+    assert at.button_group(key="decl_types").value == C.DECL_TYPES
+    assert at.button_group(key="groups").value == C.GROUP_ORDER
     assert at.session_state["selected_fips"] == [] and at.session_state["county_search"] is None
     assert at.title[0].value.startswith("אסונות")
     k = D.kpis(D.load_tables(), APP_DEFAULT)
@@ -88,7 +88,7 @@ def test_year_range_marks_missing_and_incomplete_money(at):
     assert "מתחילים ב-1999" in note and "2024" in note
 
 
-@pytest.mark.parametrize("widget, key, value", [("multiselect", "decl_types", ["FM"]),
+@pytest.mark.parametrize("widget, key, value", [("button_group", "decl_types", ["FM"]),
                                                 ("slider", "year_range", (C.FIRST_YEAR, 1990))])
 def test_no_money_shows_dash_and_one_note(at, widget, key, value):
     getattr(at, widget)(key=key).set_value(value).run()
@@ -99,21 +99,21 @@ def test_no_money_shows_dash_and_one_note(at, widget, key, value):
 
 
 def test_filters_keep_canonical_order(at):
-    at.multiselect(key="decl_types").set_value(["FM", "DR"])
-    at.multiselect(key="groups").set_value(["Fire", "Flood"]).run()
+    at.button_group(key="decl_types").set_value(["FM", "DR"])
+    at.button_group(key="groups").set_value(["Fire", "Flood"]).run()
     f = at.session_state["_filters"]
     assert f.decl_types == ("DR", "FM") and f.groups == ("Flood", "Fire")
 
 
 def test_empty_groups_warns_and_skips_kpis(at):
-    at.multiselect(key="groups").set_value([]).run()
+    at.button_group(key="groups").set_value([]).run()
     assert not at.exception
     assert at.session_state["_filters"] is None
     assert len(at.warning) == 1 and not at.metric
 
 
 def test_covid_group_alone_without_covid_names_the_toggle(at):
-    at.multiselect(key="groups").set_value(["Biological"]).run()
+    at.button_group(key="groups").set_value(["Biological"]).run()
     assert not at.exception and at.session_state["_filters"] is None and not at.metric
     assert len(at.warning) == 1 and "כולל הכרזות קורונה" in at.warning[0].value
     at.toggle(key="include_covid").set_value(True).run()
@@ -148,15 +148,15 @@ def test_reset_restores_defaults_and_clears_brushing(at):
     at.slider(key="year_range").set_value((1960, 1970))
     at.toggle(key="include_covid").set_value(True)
     at.toggle(key="real_dollars").set_value(False)
-    at.multiselect(key="decl_types").set_value(["FM"])
-    at.multiselect(key="groups").set_value([]).run()
+    at.button_group(key="decl_types").set_value(["FM"])
+    at.button_group(key="groups").set_value([]).run()
     at.session_state["selected_fips"] = ["22071"]
     at.session_state["county_search"] = "22071"
     at.button(key="reset_filters").click().run()
     assert not at.exception
     assert at.session_state["_filters"] == APP_DEFAULT
     assert at.slider(key="year_range").value == C.DEFAULT_YEARS
-    assert at.multiselect(key="groups").value == C.GROUP_ORDER
+    assert at.button_group(key="groups").value == C.GROUP_ORDER
     assert at.session_state["selected_fips"] == [] and at.session_state["county_search"] is None
     assert len(at.metric) == 4 and not at.warning
 

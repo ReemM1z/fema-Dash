@@ -1,7 +1,6 @@
 """View 3 - seasonality (T4, T5): one column per season. Top: share of each disaster type's declarations in the season.
 Bottom: damage in the season's three months. (Report 3.6: replaced the month heatmap of 3A, whose January-December
 axis cut the winter in two.)"""
-import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
@@ -16,17 +15,8 @@ SEASONS = {"חורף": [12, 1, 2], "אביב": [3, 4, 5], "קיץ": [6, 7, 8], "
 ROW_PX, BAR_PX, GAP_PX, MARGIN_T, MARGIN_B = 34, 150, 56, 78, 50
 TITLES = ["חלק ההכרזות של כל סוג אסון בכל עונה", "חלק מהנזק לפי חודש"]
 
-EXPLANATION = """
-**מה רואים.** כל טור הוא עונה. למעלה, אורך העמודה הוא אחוז ההכרזות של סוג האסון על אירועים שהתחילו באותה עונה.
-כל שורה מסתכמת ל-100% לאורך ארבע העונות, כך שגם סוג נדיר מציג את הדפוס שלו, והאחוז המודגש הוא עונת השיא של הסוג.
-למטה, כל עמודה היא חלקו של חודש אחד בנזק של השנים הנבחרות, ומתחת לכל עונה כתוב הסכום שלה.
-
-**שאלות.** באיזו עונה מרוכז כל סוג אסון, ובמה הדפוסים שונים זה מזה? באילו חודשים נגרם רוב הנזק,
-ואיזה חלק ממנו מרוכז בהם?
-
-**איך לקרוא.** קריאה לאורך שורה מראה מתי סוג אסון אחד פוגע, וקריאה במורד טור מראה אילו סוגים אופייניים לעונה.
-העונה נקבעת לפי חודש תחילת האירוע. מעבר עם העכבר על עמודה מציג ערכים מדויקים.
-"""
+EXPLANATION = ("למעלה: איך ההכרזות של כל סוג אסון מתחלקות בין ארבע העונות (כל שורה = 100%), לפי חודש תחילת "
+               "האירוע. למטה: החלק של כל חודש בנזק.")
 
 
 def rtl(text):
@@ -109,7 +99,7 @@ def damage_summary(md, years):
 def render(t, f):
     st.header("מתי בשנה פוגע כל סוג אסון, ומתי נגרם הנזק?", anchor="seasonality")
     st.markdown(finding("seasonality"))
-    st.markdown(EXPLANATION)
+    st.caption(EXPLANATION)
     ms = monthly_declaration_share(t, f)
     if ms.empty:
         st.info("אין הכרזות שמתאימות למסננים שנבחרו. שנו את המסננים בסרגל הצד.")
@@ -122,32 +112,17 @@ def render(t, f):
                 "אין נתוני נזק לבחירה הזו (להכרזות FM אין כספי PA), ולכן מוצגות רק ההכרזות.")
     notes = []
     if "Biological" in set(ms.disasterGroup):
-        notes.append("כל הכרזות הקורונה רשומות כאירוע שהתחיל בינואר 2020, ולכן שורת הקורונה מרוכזת כולה בחורף "
-                     "ועמודת הנזק של ינואר קופצת.")
+        notes.append("הקורונה רשומה כאירוע של ינואר 2020, ולכן היא כולה בחורף.")
     if has_money and f.years[0] < MONEY_FROM:
-        notes.append(f"עמודות הנזק מתחילות ב-{MONEY_FROM}, כי לפני כן כמעט אין נתוני כסף. "
-                     "חלק ההכרזות מכסה את כל הטווח.")
+        notes.append(f"עמודות הנזק מתחילות ב-{MONEY_FROM}.")
     if has_money and f.years[1] >= FUNDING_INCOMPLETE_FROM:
-        notes.append(f"אסונות מ-{FUNDING_INCOMPLETE_FROM} ואילך עדיין מקבלים מימון, ולכן הנזק שלהם עוד יגדל.")
+        notes.append(f"אסונות מ-{FUNDING_INCOMPLETE_FROM} עדיין מקבלים מימון.")
     if f.years[1] == PARTIAL_YEAR:
-        notes.append(f"{PARTIAL_YEAR} היא שנה חלקית, ולכן חסרים בה החודשים האחרונים.")
+        notes.append(f"{PARTIAL_YEAR} היא שנה חלקית.")
     if notes:
-        st.caption("  \n".join(notes))
+        st.caption(" ".join(notes))
     st.plotly_chart(seasonality_figure(ms, md if has_money else None), use_container_width=True,
                     theme=None, key="seasonality_chart")
     if has_money:
         st.markdown(damage_summary(md, f.years))
 
-    with st.expander("הצגה כטבלה"):
-        share = (ms.pivot(index="disasterGroup", columns="month", values="share")
-                 .loc[[g for g in GROUP_ORDER if g in set(ms.disasterGroup)]].set_axis(MONTHS_HE, axis=1))
-        share["הכרזות"] = ms.groupby("disasterGroup").nDeclarations.sum()
-        share = share.rename(index=GROUP_LABELS).rename_axis("סוג אסון")
-        st.markdown("**חלק ההכרזות של כל סוג אסון לפי חודש**")
-        st.dataframe(share.style.format("{:.1%}", subset=MONTHS_HE).format("{:,}", subset=["הכרזות"]),
-                     use_container_width=True)
-        if has_money:
-            dmg = pd.DataFrame({"חודש": MONTHS_FULL, "נזק": md.damage, "חלק מהנזק": md.share})
-            st.markdown("**נזק לפי חודש תחילת האירוע**")
-            st.dataframe(dmg.style.format({"נזק": fmt_money, "חלק מהנזק": "{:.1%}"}), hide_index=True,
-                         use_container_width=True)
