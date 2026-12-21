@@ -59,6 +59,19 @@ SEQUENTIAL_BLUE = [[i / (len(_BLUE_STEPS) - 1), c] for i, c in enumerate(_BLUE_S
 DIVERGING_RED_BLUE = [[0.0, "#b3262a"], [0.25, "#ec8a8a"], [0.5, "#efefef"],
                       [0.75, "#84b9f3"], [1.0, "#1757ac"]]
 
+# Money in views 1-2 (user's choice, 21.12.26): blue lines in the timeline; green (low) to red (high) by value in the
+# monthly damage bars and the state ranking. Bar length already shows the value, so the colour only repeats it.
+TREND_DAMAGE, TREND_FEDERAL = "#84b9f3", "#1757ac"
+GREEN_RED = [[0.0, "#2e9e4f"], [0.5, "#f2c94c"], [1.0, "#c62828"]]
+
+
+def green_red(values):
+    """One colour per value on GREEN_RED, scaled from 0 to the largest value."""
+    from plotly.colors import sample_colorscale
+    top = max(max(values, default=0), 1e-12)
+    return sample_colorscale(GREEN_RED, [min(max(v / top, 0), 1) for v in values])
+
+
 INK, INK_2 = "#191919", "#666666"
 GRID, AXIS, SURFACE, NO_DATA = "#e7e7e7", "#c2c2c2", "#ffffff", "#f3f3f3"
 FONT_FAMILY = 'system-ui, -apple-system, "Segoe UI", Arial, sans-serif'

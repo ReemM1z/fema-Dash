@@ -120,7 +120,7 @@ def test_state_bars(default):
     bar = G.state_bars_figure(ss).data[0]
     assert len(bar.y) == G.TOP_STATES and bar.y[-1] == "Puerto Rico (PR)"      # largest on top
     assert list(bar.x) == sorted(bar.x)
-    assert bar.marker.color == C.FEDERAL_COLOR and bar.textposition == "outside"
+    assert list(bar.marker.color) == C.green_red(list(bar.x)) and bar.textposition == "outside"
     assert list(bar.text) == [C.fmt_money(v) for v in bar.x]
     assert "Statewide" in bar.hovertemplate and bar.hovertemplate.endswith("<extra></extra>")
 
