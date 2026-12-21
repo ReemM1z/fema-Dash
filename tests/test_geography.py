@@ -120,7 +120,8 @@ def test_state_bars(default):
     bar = G.state_bars_figure(ss).data[0]
     assert len(bar.y) == G.TOP_STATES and bar.y[-1] == "Puerto Rico (PR)"      # largest on top
     assert list(bar.x) == sorted(bar.x)
-    assert list(bar.marker.color) == C.green_red(list(bar.x)) and bar.textposition == "outside"
+    assert list(bar.marker.color) == G._blues(bar.x) and bar.textposition == "outside"   # the map's blues, log
+    assert bar.marker.color[-1] == G._blues([1, 2])[-1]                          # the largest is the darkest
     assert list(bar.text) == [C.fmt_money(v) for v in bar.x]
     assert "Statewide" in bar.hovertemplate and bar.hovertemplate.endswith("<extra></extra>")
 
@@ -262,3 +263,41 @@ def test_other_state_clears_the_searched_county(monkeypatch, labels):
     fake["map_state"] = "TX"
     G._on_map_state(labels)
     assert fake["county_search"] is None               # another state: the card would contradict the map
+
+
+def test_state_bars_focus(default):
+    _, _, ss = default
+    bar = G.state_bars_figure(ss, focus="LA").data[0]                     # in the top 15: outlined, the rest fade
+    i = list(bar.customdata[:, 2]).index("LA")
+    assert len(bar.y) == G.TOP_STATES and bar.marker.line.width[i] == 2 and bar.marker.opacity[i] == 1
+    assert sorted(set(bar.marker.opacity)) == [0.3, 1]
+    ranked = list(ss[ss.federal > 0].state)
+    outside = ranked[G.TOP_STATES + 3]
+    bar = G.state_bars_figure(ss, focus=outside).data[0]                  # outside the top 15: an extra bottom row
+    assert len(bar.y) == G.TOP_STATES + 1 and bar.customdata[0, 2] == outside
+    assert bar.y[0].endswith(f"#{G.TOP_STATES + 4}") and bar.marker.line.width[0] == 2
+
+
+def test_map_dims_outside_the_focused_state(default, geo, labels):
+    cs, median, _ = default
+    fig = G.dim_outside(G.map_base_figure(cs, median, geo, G.MEASURE_FEDERAL, labels), "LA")
+    data = next(tr for tr in fig.data if tr.name == "data")
+    op = dict(zip(data.locations, data.marker.opacity))
+    assert op[ORLEANS] == 1 and op[LOS_ANGELES] == 0.25
+
+
+def test_chart_clicks_write_the_shared_focus(monkeypatch, labels):
+    fake = {"county_search": LOS_ANGELES, "map_state": "CA",
+            "bars": {"selection": {"points": [{"customdata": ["$1B", "10%", "TX"]}]}},
+            "map": {"selection": {"points": [{"customdata": [ORLEANS, "Orleans, LA"]}]}}}
+    monkeypatch.setattr(G.st, "session_state", fake)
+    G._on_bar_click("bars", labels)                         # a bar of another state: focus moves, LA card cleared
+    assert fake["map_state"] == "TX" and fake["county_search"] is None and fake["geo_click"] == 1
+    G._on_map_click("map", labels)                          # a county: card + its state
+    assert fake["county_search"] == ORLEANS and fake["map_state"] == "LA" and fake["geo_click"] == 2
+    fake["bars"]["selection"]["points"] = [{"customdata": ["$1B", "10%", "PR"]}]
+    G._on_bar_click("bars", labels)                         # a territory is off the map: whole map
+    assert fake["map_state"] is None and fake["county_search"] == ORLEANS
+    fake["bars"]["selection"]["points"] = []
+    G._on_bar_click("bars", labels)                         # emptied selection: no error
+    assert fake["map_state"] is None
