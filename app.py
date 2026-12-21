@@ -168,7 +168,6 @@ def main():
 
     def home():
         render_header()
-        st.subheader("התשובה בקצרה")
         st.markdown(C.ANSWER)
         st.caption(f"הסכומים והממצאים שבכרטיסים הם ל-1999–2023, בדולרים של {C.CPI_BASE_YEAR} ובלי קורונה. הם קבועים ולא משתנים "
                    "עם המסננים.")
