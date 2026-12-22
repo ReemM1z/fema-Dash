@@ -1,5 +1,5 @@
-# Editing this file makes Streamlit Cloud rebuild the app (a code push alone can leave old modules in memory). Last rebuild: 2026-12-21 #7
-streamlit
+# Editing this file makes Streamlit Cloud rebuild the app (a code push alone can leave old modules in memory). Last rebuild: 2026-12-22 #1
+streamlit>=1.46
 plotly
 pandas
 numpy

@@ -109,7 +109,8 @@ def _on_nav():
 def render_nav(pages, current):
     """The page menu: one row of rounded pills above the page, the open page selected."""
     st.session_state[NAV_KEY] = current.title   # a click elsewhere, a link or the browser's back button moved the page
-    st.pills("עמודים", [p.title for p in pages], key=NAV_KEY, on_change=_on_nav, label_visibility="collapsed")
+    st.pills("עמודים", [p.title for p in pages], key=NAV_KEY, on_change=_on_nav, label_visibility="collapsed",
+             width="stretch")   # full row, so the rtl CSS puts the pills on the right
 
 
 def sidebar_filters():
