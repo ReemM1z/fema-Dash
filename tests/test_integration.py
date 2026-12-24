@@ -10,10 +10,9 @@ import streamlit
 from streamlit.testing.v1 import AppTest
 
 from dashboard import config as C
-from dashboard.data import Filters, county_stats, load_counties_geojson, load_tables
+from dashboard.data import Filters, county_options, load_counties_geojson, load_tables, state_stats
 from dashboard.views import geography, trends
 
-HARRIS_TX, SAN_JUAN_PR = "48201", "72127"
 
 
 def run(at, step):
@@ -42,14 +41,14 @@ def all_charts(at, open_page, step):
 
 def test_user_session(open_page):
     at = run(AppTest.from_file(str(C.ROOT / "app.py"), default_timeout=180), "defaults")
-    assert len(all_charts(at, open_page, "defaults")) == 7 and len(at.metric) == 4
+    assert len(all_charts(at, open_page, "defaults")) == 6 and len(at.metric) == 4
 
     at.toggle(key="include_covid").set_value(True)
     run(at, "covid")
     assert "כולל קורונה" in texts(at)
     for years in [(C.FIRST_YEAR, C.LAST_YEAR), (2024, 2026)]:
         at.slider(key="year_range").set_value(years)
-        assert len(all_charts(at, open_page, years)) == 7 and sum(m.label.endswith("*") for m in at.metric) == 3
+        assert len(all_charts(at, open_page, years)) == 6 and sum(m.label.endswith("*") for m in at.metric) == 3
     at.button_group(key="decl_types").set_value(["EM"])
     run(at, "EM only")
     at.button_group(key="groups").set_value(["Flood"])
@@ -61,60 +60,42 @@ def test_user_session(open_page):
     at.button(key="reset_filters").click()
     run(at, "reset")
     assert at.slider(key="year_range").value == C.DEFAULT_YEARS and at.toggle(key="include_covid").value is False
-    assert len(all_charts(at, open_page, "reset")) == 7
+    assert len(all_charts(at, open_page, "reset")) == 6
 
     at.radio(key="map_measure").set_value(geography.MEASURE_RATIO)
     run(at, "ratio map")
-    assert "יחס מימון = מימון פדרלי" in texts(at)
     open_page(at, "damage_types")
-    at.radio(key="damage_mode").set_value("אחוז מהנזק השנתי")
+    at.radio(key="damage_mode").set_value("אחוז מהנזק השנתי המוערך")
     run(at, "percent damage")
-    assert at.radio(key="damage_mode").value == "אחוז מהנזק השנתי" and len(at.get("plotly_chart")) == 1
+    assert at.radio(key="damage_mode").value == "אחוז מהנזק השנתי המוערך" and len(at.get("plotly_chart")) == 1
 
     open_page(at, "geography")
     assert at.radio(key="map_measure").value == geography.MEASURE_RATIO        # choices survive a visit elsewhere
-    at.selectbox(key="county_search").set_value(HARRIS_TX)
-    run(at, "Harris")
-    assert "כרטיס מחוז: Harris, TX" in texts(at)
-    at.selectbox(key="county_search").set_value(SAN_JUAN_PR)
-    run(at, "San Juan PR")
-    assert "כרטיס מחוז: San Juan, PR" in texts(at) and "מחוץ להטלה של המפה" in texts(at)
-    assert [s.key for s in at.selectbox] == ["county_search", "map_state"]     # one county search box on the page
-    assert at.selectbox(key="map_state").value is None                         # off the map: no state to zoom to
+    at.selectbox(key="map_state").set_value("TX")
+    run(at, "Texas")
     open_page(at, "home")
     open_page(at, "geography")
-    assert at.selectbox(key="county_search").value == SAN_JUAN_PR
-
-    at.session_state["selected_fips"] = [HARRIS_TX, "22071", "12086"]   # what the scatter callback stores
-    run(at, "brushed")
-    assert "סומנו 3 מחוזות" in texts(at)
-    at.button(key="geo_clear_selection").click()
-    run(at, "clear selection")
-    assert at.session_state["selected_fips"] == [] and "עדיין לא סומנו מחוזות" in texts(at)
-
+    assert at.selectbox(key="map_state").value == "TX"
     at.button(key="reset_filters").click()
     run(at, "reset again")
-    assert at.session_state["county_search"] is None and at.radio(key="map_measure").value == geography.MEASURE_RATIO
-    assert at.selectbox(key="county_search").value is None
+    assert at.selectbox(key="map_state").value is None and at.radio(key="map_measure").value == geography.MEASURE_RATIO
 
 
 def test_brushing_callbacks_drive_the_page(monkeypatch, open_page):
     state = {"timeline_chart": {"selection": {"points": [{"x": 2005.2}, {"x": 2012}], "box": [], "lasso": []}},
-             "county_scatter": {"selection": {"points": [{"customdata": [HARRIS_TX, "Harris, TX"]},
-                                                         {"customdata": ["22071", "Orleans, LA"]}]}}}
+             "bars": {"selection": {"points": [{"customdata": ["$1B", "10%", "TX"]}]}}}
     monkeypatch.setattr(streamlit, "session_state", state)
     trends._on_timeline_select()
-    geography._on_scatter_select()
-    assert state["year_range"] == (2005, 2012) and state["selected_fips"] == [HARRIS_TX, "22071"]
+    geography._focus_from_click("bars", 2)
+    assert state["year_range"] == (2005, 2012) and state["map_state"] == "TX"
     monkeypatch.undo()
 
     at = AppTest.from_file(str(C.ROOT / "app.py"), default_timeout=180)
     at.session_state["year_range"] = state["year_range"]
-    at.session_state["selected_fips"] = state["selected_fips"]
+    at.session_state["map_state"] = state["map_state"]
     open_page(at, "geography")
     assert not at.exception, [e.value for e in at.exception]
-    assert at.slider(key="year_range").value == (2005, 2012) and "2005–2012" in texts(at)
-    assert "סומנו 2 מחוזות" in texts(at)
+    assert at.slider(key="year_range").value == (2005, 2012) and at.selectbox(key="map_state").value == "TX"
 
 
 def test_widget_keys_are_unique_across_modules():
@@ -126,9 +107,8 @@ def test_widget_keys_are_unique_across_modules():
 
 def test_map_payload_stays_small():
     t, geo = load_tables(), load_counties_geojson()
-    labels = dict(zip(t["county_lookup"].fips, t["county_lookup"].fips))
+    opts = county_options(t)
+    states = dict(zip(opts.fips, opts.label.str[-2:]))
     for f in [Filters(), Filters(years=(C.FIRST_YEAR, C.LAST_YEAR), include_covid=True)]:
-        cs = county_stats(t, f)
         for measure in (geography.MEASURE_FEDERAL, geography.MEASURE_RATIO):
-            fig = geography.map_figure(cs, cs.attrs["median"], geo, measure, labels, cs.fips[:50], HARRIS_TX)
-            assert len(fig.to_json()) / 1e6 < 4
+            assert len(geography.map_figure(state_stats(t, f), geo, measure, states).to_json()) / 1e6 < 4

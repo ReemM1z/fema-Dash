@@ -12,7 +12,7 @@ from dashboard.data import Filters
 
 VIEWS = ["trends", "damage_types", "seasonality", "geography"]
 VIEWS_READY = all((C.ROOT / "dashboard" / "views" / f"{v}.py").exists() for v in VIEWS)
-MONEY_LABELS = ("נזק", "מימון פדרלי", "שיעור המימון הפדרלי")
+MONEY_LABELS = ("נזק מוערך", "מימון פדרלי", "שיעור המימון הפדרלי")
 
 
 def shell_page():
@@ -57,12 +57,12 @@ def test_defaults_and_kpis(at):
     assert at.toggle(key="include_covid").value is False and at.toggle(key="real_dollars").value is True
     assert at.button_group(key="decl_types").value == C.DECL_TYPES
     assert at.button_group(key="groups").value == C.GROUP_ORDER
-    assert at.session_state["selected_fips"] == [] and at.session_state["county_search"] is None
+    assert at.session_state["map_state"] is None
     assert at.title[0].value.startswith("אסונות")
     k = D.kpis(D.load_tables(), APP_DEFAULT)
     assert len(at.metric) == 4 and all(m.help for m in at.metric)
     assert metric(at, "הכרזות") == f"{k['n_declarations']:,}"
-    assert metric(at, "נזק") == C.fmt_money(k["damage"])
+    assert metric(at, "נזק מוערך") == C.fmt_money(k["damage"])
     assert metric(at, "מימון פדרלי") == C.fmt_money(k["federal"])
     assert metric(at, "שיעור") == f"{k['federal_share']:.0%}"
     assert not any(m.label.endswith("*") for m in at.metric)  # 1999-2023 has no incomplete years
@@ -150,14 +150,13 @@ def test_reset_restores_defaults_and_clears_brushing(at):
     at.toggle(key="real_dollars").set_value(False)
     at.button_group(key="decl_types").set_value(["FM"])
     at.button_group(key="groups").set_value([]).run()
-    at.session_state["selected_fips"] = ["22071"]
-    at.session_state["county_search"] = "22071"
+    at.session_state["map_state"] = "LA"
     at.button(key="reset_filters").click().run()
     assert not at.exception
     assert at.session_state["_filters"] == APP_DEFAULT
     assert at.slider(key="year_range").value == C.DEFAULT_YEARS
     assert at.button_group(key="groups").value == C.GROUP_ORDER
-    assert at.session_state["selected_fips"] == [] and at.session_state["county_search"] is None
+    assert at.session_state["map_state"] is None
     assert len(at.metric) == 4 and not at.warning
 
 
@@ -168,10 +167,10 @@ FULL_APP_CASES = {
     "FM only, no money": {"decl_types": ["FM"]},
     "before 1999, no money": {"year_range": (C.FIRST_YEAR, 1990)},
     "one group, one partial year": {"groups": ["Fire"], "year_range": (C.LAST_YEAR, C.LAST_YEAR)},
-    "brushed and searched counties": {"selected_fips": ["22071", "06037"], "county_search": "22071"},
+    "focused state": {"map_state": "LA"},
     "no groups": {"groups": []},
 }
-CHARTS = {"home": 0, "trends": 2, "damage_types": 1, "seasonality": 1, "geography": 3}  # with the default filters
+CHARTS = {"home": 0, "trends": 2, "damage_types": 1, "seasonality": 1, "geography": 2}  # with the default filters
 
 
 @pytest.mark.skipif(not VIEWS_READY, reason="the four view modules are not written yet")

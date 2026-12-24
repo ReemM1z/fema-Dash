@@ -116,21 +116,27 @@ def fmt_money(x):
 # What the default selection shows (1999-2023, real dollars, no COVID). Fixed text that ignores the filters;
 # tests/test_findings.py recomputes every number. "\\$" because Streamlit markdown reads $...$ as LaTeX.
 ANSWER = (
-    "**מאז 1999 ההכרזות והנזק לא עלו יחד.** מספר ההכרזות יציב, כ-120 בשנה, אבל הנזק בשנה טיפוסית (חציון) גדל "
-    "בערך פי 3: מ-\\$2.7B בשנים 1999–2007 ל-\\$8.8B בשנים 2016–2023. גם החלק הפדרלי עלה: ב-2011 וב-2022 הנזק היה "
-    "דומה (כ-\\$8.1B), אבל הממשל מימן 68% ממנו ב-2011 ו-89% ב-2022. זה מתאים לשינוי במדיניות המימון, אבל לא מוכיח "
-    "אותו.\n\n"
-    "**מה אי אפשר לדעת מהנתונים:** הזינוק בהכרזות, מ-14 בשנה בממוצע (1953–1962) ל-66 (1989–1998) ול-124 "
-    "(1999–2007), קרה ברובו לפני שיש נתוני כסף מלאים. לכן אי אפשר לקבוע אם הוא נבע מנזק גדול יותר או ממדיניות ההכרזה.")
+    "**לא בהכרח.** מאז 1999 מספר ההכרזות יציב, אבל הנזק המוערך בשנה טיפוסית גדל מ-\\$2.7B ל-\\$8.8B. ב-2011 וב-2022 הנזק המוערך היה "
+    "דומה, ובכל זאת המימון הפדרלי עלה מ-68% ל-89%.\n\n"
+    "**מה אי אפשר לדעת:** עיקר הזינוק במספר ההכרזות קרה לפני 1999, ונתוני הנזק המוערך והמימון מתחילים רק ב-1999. "
+    "לכן לא ידוע אם הזינוק נבע מיותר נזק מוערך או משינוי במדיניות.")
 FINDINGS = {
-    "trends": "מספר ההכרזות יציב מאז 1999, אבל הנזק בשנה טיפוסית גדל בערך פי 3. החלק הפדרלי היה 84%–89% "
+    "trends": "מספר ההכרזות יציב מאז 1999, אבל הנזק המוערך בשנה טיפוסית גדל בערך פי 3. החלק הפדרלי היה 84%–89% "
               "בשנים 2020–2023, לעומת 73% בשנים 1999–2007.",
-    "damage_types": "הוריקנים וסערות טרופיות אחראים ל-73% מהנזק. שלוש שנות שיא, 2005, 2012 ו-2017, מרכזות 60% "
-                    "ממנו, ובכל אחת מהן לפחות 96% מהנזק הוא מהוריקנים.",
-    "seasonality": "81% מהנזק נגרם באסונות שהתחילו באוגוסט–אוקטובר, עונת ההוריקנים. הכרזות החורף מרוכזות "
+    "damage_types": "הוריקנים וסערות טרופיות אחראים ל-73% מהנזק המוערך. שלוש שנות שיא, 2005, 2012 ו-2017, מרכזות 60% "
+                    "ממנו, ובכל אחת מהן לפחות 96% מהנזק המוערך הוא מהוריקנים.",
+    "seasonality": "81% מהנזק המוערך נגרם באסונות שהתחילו באוגוסט–אוקטובר, עונת ההוריקנים. הכרזות החורף מרוכזות "
                    "בדצמבר–פברואר (81%), והשיטפונות מגיעים לשיא באביב (47%).",
-    "geography": "פוארטו ריקו, לואיזיאנה וניו יורק קיבלו יחד 50% מהמימון הפדרלי. מתוך 2,557 מחוזות עם יחס מימון "
-                 "מחושב, 543 חורגים מהחציון (73%) ביותר מ-10 נקודות אחוז.",
+    "geography": "פוארטו ריקו, לואיזיאנה וניו יורק קיבלו יחד 50% מהמימון הפדרלי.",
+}
+
+
+# The shorter lines on the opening page's cards; the pages themselves show FINDINGS
+CARDS = {
+    "trends": "לא: מספר ההכרזות יציב, אבל הנזק המוערך גדל פי 3.",
+    "damage_types": "הוריקנים, 73% מהנזק המוערך.",
+    "seasonality": "81% באוגוסט–אוקטובר, עונת ההוריקנים.",
+    "geography": "מחצית המימון לשלוש: פוארטו ריקו, לואיזיאנה, ניו יורק.",
 }
 
 
@@ -142,6 +148,12 @@ def finding(view):
 SIDEBAR_PX = 280              # the filters panel: fixed width, the reader cannot drag it wider
 NAV_KEY = "page_nav"          # key of the page pills (app.py); its container gets the class st-key-page_nav
 
+# A Hebrew browser makes the slider place its handles right-to-left: turn the blue fill and end labels the same way
+RTL_BROWSER_CSS = """<style>
+[data-testid="stSlider"] [role="group"] > [data-orientation] > :first-child {scale: -1 1;}
+[data-testid="stSlider"] [data-testid="stSliderTickBar"] {direction: rtl;}
+</style>"""
+
 # Injected once by app.py. Hebrew text runs right-to-left; Plotly charts, dataframes and the slider track stay
 # LTR (an inherited rtl flips SVG text anchors). Multiselect chips are gray so that blue keeps its data meaning.
 RTL_CSS = f"""<style>
@@ -151,7 +163,8 @@ RTL_CSS = f"""<style>
 [data-testid="stMultiSelect"], [data-testid="stTooltipContent"], [data-testid="stVirtualDropdown"],
 [data-testid="stButton"], [data-testid="stSidebarNavItems"], [data-testid="stPageLink"]
 {{direction: rtl; text-align: right;}}
-[data-testid="stPlotlyChart"], [data-testid="stDataFrame"], [data-baseweb="slider"] {{direction: ltr; text-align: left;}}
+[data-testid="stPlotlyChart"], [data-testid="stDataFrame"], [data-baseweb="slider"],
+[data-testid="stSliderTickBar"], [data-testid="stSliderTickBarMin"], [data-testid="stSliderTickBarMax"] {{direction: ltr; text-align: left;}}
 /* Plotly's toolbar gets its own strip above the chart: at the top right it covered right-aligned titles and keys */
 :is([data-testid="stPlotlyChart"], .stPlotlyChart) {{padding-top: 28px;}}  /* the class is Streamlit 1.37's name */
 :is([data-testid="stPlotlyChart"], .stPlotlyChart) .modebar-container {{top: -28px !important;}}

@@ -13,10 +13,10 @@ MONTHS_FULL = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "
                "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"]
 SEASONS = {"חורף": [12, 1, 2], "אביב": [3, 4, 5], "קיץ": [6, 7, 8], "סתיו": [9, 10, 11]}   # meteorological seasons
 ROW_PX, BAR_PX, GAP_PX, MARGIN_T, MARGIN_B = 38, 160, 60, 82, 54
-TITLES = ["חלק ההכרזות של כל סוג אסון בכל עונה", "חלק מהנזק לפי חודש"]
+TITLES = ["חלק ההכרזות של כל סוג אסון בכל עונה", "חלק מהנזק המוערך לפי חודש"]
 
 EXPLANATION = ("למעלה: איך ההכרזות של כל סוג אסון מתחלקות בין ארבע העונות (כל שורה = 100%), לפי חודש תחילת "
-               "האירוע. למטה: החלק של כל חודש בנזק.")
+               "האירוע. למטה: החלק של כל חודש בנזק המוערך.")
 
 
 def rtl(text):
@@ -64,9 +64,9 @@ def seasonality_figure(ms, md=None):
                 marker=dict(color=[month_color[m] for m in months], cornerradius=4), text=[f"{v:.0%}" for v in d.share],
                 textposition="outside", cliponaxis=False, constraintext="none", textfont=dict(color=INK_2),
                 customdata=[fmt_money(v) for v in d.damage],
-                hovertemplate=rtl("<b>%{x}</b><br>חלק מהנזק: %{y:.1%}<br>נזק: %{customdata}") + "<extra></extra>"),
+                hovertemplate=rtl("<b>%{x}</b><br>חלק מהנזק המוערך: %{y:.1%}<br>נזק מוערך: %{customdata}") + "<extra></extra>"),
                 row=2, col=col)
-            fig.update_xaxes(title=dict(text=rtl(f"{season}: <b>{d.share.sum():.0%}</b> מהנזק"),
+            fig.update_xaxes(title=dict(text=rtl(f"{season}: <b>{d.share.sum():.0%}</b> מהנזק המוערך"),
                                         font=dict(size=15, color=INK)), row=2, col=col)
 
     for r in range(len(heights)):   # panel titles, right-aligned for Hebrew reading; row 1 clears the season names
@@ -93,11 +93,11 @@ def damage_summary(md, years):
     first = max(years[0], MONEY_FROM)   # money before MONEY_FROM is a few % coverage, so the sentence starts there
     period = f"בשנים {first}–{years[1]}" if first != years[1] else f"בשנת {first}"
     alone = f"; {MONTHS_FULL[top.month.iloc[0] - 1]} לבדו: {top.share.iloc[0]:.0%}" if len(names) > 1 else ""
-    return f"**{top.share.sum():.0%} מהנזק** {period} נגרם באסונות שהתחילו {months}{alone}."
+    return f"**{top.share.sum():.0%} מהנזק המוערך** {period} נגרם באסונות שהתחילו {months}{alone}."
 
 
 def render(t, f):
-    st.header("מתי בשנה פוגע כל סוג אסון, ומתי נגרם הנזק?", anchor="seasonality")
+    st.header("מתי בשנה פוגע כל סוג אסון, ומתי נגרם הנזק המוערך?", anchor="seasonality")
     st.markdown(finding("seasonality"))
     st.caption(EXPLANATION)
     ms = monthly_declaration_share(t, f)
@@ -107,14 +107,14 @@ def render(t, f):
     md = monthly_damage(t, f)
     has_money = f.years[1] >= MONEY_FROM and md.damage.sum() > 0
     if not has_money:
-        st.info(f"נתוני הנזק מתחילים ב-{MONEY_FROM}, ולכן מוצגות רק ההכרזות. כדי לראות גם את הנזק, "
+        st.info(f"נתוני הנזק המוערך מתחילים ב-{MONEY_FROM}, ולכן מוצגות רק ההכרזות. כדי לראות גם את הנזק המוערך, "
                 f"בחרו טווח שמגיע לפחות עד {MONEY_FROM}." if f.years[1] < MONEY_FROM else
-                "אין נתוני נזק לבחירה הזו (להכרזות FM אין כספי PA), ולכן מוצגות רק ההכרזות.")
+                "אין נתוני נזק מוערך לבחירה הזו (להכרזות FM אין כספי PA), ולכן מוצגות רק ההכרזות.")
     notes = []
     if "Biological" in set(ms.disasterGroup):
         notes.append("הקורונה רשומה כאירוע של ינואר 2020, ולכן היא כולה בחורף.")
     if has_money and f.years[0] < MONEY_FROM:
-        notes.append(f"עמודות הנזק מתחילות ב-{MONEY_FROM}.")
+        notes.append(f"עמודות הנזק המוערך מתחילות ב-{MONEY_FROM}.")
     if has_money and f.years[1] >= FUNDING_INCOMPLETE_FROM:
         notes.append(f"אסונות מ-{FUNDING_INCOMPLETE_FROM} עדיין מקבלים מימון.")
     if f.years[1] == PARTIAL_YEAR:
