@@ -95,10 +95,10 @@ def test_damage_summary():
     share[7], share[8], share[9] = 0.2, 0.47, 0.14
     md = pd.DataFrame({"month": range(1, 13), "damage": [s * 1e9 for s in share], "share": share})
     assert S.damage_summary(md, (1999, 2023)) == (
-        "**81% מהנזק** בשנים 1999–2023 נגרם באסונות שהתחילו בספטמבר, באוגוסט ובאוקטובר; ספטמבר לבדו: 47%.")
+        "**81% מהנזק המוערך** בשנים 1999–2023 נגרם באסונות שהתחילו בספטמבר, באוגוסט ובאוקטובר; ספטמבר לבדו: 47%.")
     one = md.assign(share=[0.0] * 8 + [1.0] + [0.0] * 3)
-    assert S.damage_summary(one, (2005, 2005)) == "**100% מהנזק** בשנת 2005 נגרם באסונות שהתחילו בספטמבר."
-    assert S.damage_summary(md, (1953, 2026)).startswith("**81% מהנזק** בשנים 1999–2026 ")   # money starts 1999
+    assert S.damage_summary(one, (2005, 2005)) == "**100% מהנזק המוערך** בשנת 2005 נגרם באסונות שהתחילו בספטמבר."
+    assert S.damage_summary(md, (1953, 2026)).startswith("**81% מהנזק המוערך** בשנים 1999–2026 ")   # money starts 1999
 
 
 @pytest.mark.parametrize("kw, charts, infos, tables", [   # tables: 2 = with money, 1 = declarations only (the old table count)
@@ -115,7 +115,7 @@ def test_render(kw, charts, infos, tables):
     at = AppTest.from_string(SCRIPT.format(root=str(config.ROOT), kw=kw)).run(timeout=180)
     assert not at.exception
     assert (len(at.get("plotly_chart")), len(at.info), len(at.dataframe)) == (charts, infos, 0)   # no tables
-    assert at.header[0].value == "מתי בשנה פוגע כל סוג אסון, ומתי נגרם הנזק?"
+    assert at.header[0].value == "מתי בשנה פוגע כל סוג אסון, ומתי נגרם הנזק המוערך?"
     y0, y1 = kw.get("years", config.DEFAULT_YEARS)
     money = tables == 2
     if infos and charts:
@@ -123,6 +123,6 @@ def test_render(kw, charts, infos, tables):
     notes = " ".join(c.value for c in at.caption)
     assert ("קורונה" in notes) == ("include_covid" in kw)
     assert ("עדיין מקבלים מימון" in notes) == (money and y1 >= config.FUNDING_INCOMPLETE_FROM)
-    assert ("עמודות הנזק מתחילות" in notes) == (money and y0 < config.MONEY_FROM)
+    assert ("עמודות הנזק המוערך מתחילות" in notes) == (money and y0 < config.MONEY_FROM)
     assert ("שנה חלקית" in notes) == (y1 == config.PARTIAL_YEAR)
-    assert any("מהנזק**" in m.value for m in at.markdown) == money       # the T5 sentence under the bars
+    assert any("מהנזק המוערך**" in m.value for m in at.markdown) == money       # the T5 sentence under the bars

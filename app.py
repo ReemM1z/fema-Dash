@@ -11,26 +11,25 @@ import streamlit as st
 from dashboard import config as C
 from dashboard.data import Filters, kpis, load_tables
 
-# Session-state contract shared with the views: the sidebar filters and the county brushing.
+# Session-state contract shared with the views: the sidebar filters and the map focus.
 DEFAULTS = {"year_range": C.DEFAULT_YEARS, "include_covid": False, "real_dollars": True, "decl_types": C.DECL_TYPES,
-            "groups": C.GROUP_ORDER, "selected_fips": [], "county_search": None,
-            "map_state": None}
+            "groups": C.GROUP_ORDER, "map_state": None}
 # Widgets that live on one page only: Streamlit drops their state when another page opens, unless it is set again.
-PAGE_WIDGETS = ["county_search", "map_state", "timeline_mode", "damage_mode", "map_measure"]
+PAGE_WIDGETS = ["map_state", "timeline_mode", "damage_mode", "map_measure"]
 NAV_KEY, NAV_TARGET = C.NAV_KEY, "page_nav_target"   # the page pills at the top, and the page a click asked for
 ORDERED = {"decl_types": C.DECL_TYPES, "groups": C.GROUP_ORDER}   # type filters kept in this order, whatever the click order
 
 # The menu pages after the opening page: view module (also the URL), menu title, the question it answers.
-PAGES = [("trends", "מגמות לאורך זמן", "האם ההכרזות עולות יחד עם הנזק והמימון?"),
-         ("damage_types", "סוגי אסון", "אילו סוגי אסון אחראים לקפיצות בנזק?"),
-         ("seasonality", "עונתיות", "מתי בשנה פוגע כל סוג אסון, ומתי נגרם הנזק?"),
-         ("geography", "פיזור גיאוגרפי", "לאן הולך הכסף, ואילו מחוזות חורגים מהמקובל?")]
+PAGES = [("trends", "מגמות לאורך זמן", "האם הנזק המוערך עלה עם ההכרזות?"),
+         ("damage_types", "סוגי אסון", "מי אחראי לקפיצות?"),
+         ("seasonality", "עונתיות", "מתי נגרם הנזק המוערך?"),
+         ("geography", "פיזור גיאוגרפי", "לאן הולך הכסף?")]
 
 ABOUT_DATA = f"""
-- **כסף רק מ-1999.** לפני 1999 כמעט אין פרויקטים במאגר ה-PA, ולכן הנזק והמימון מוצגים מ-1999. מספר ההכרזות מוצג מ-1953.
+- **כסף רק מ-1999.** לפני 1999 כמעט אין פרויקטים במאגר ה-PA, ולכן הנזק המוערך והמימון מוצגים מ-1999. מספר ההכרזות מוצג מ-1953.
 - **מ-2024 המימון חלקי.** האסונות האלה עדיין מקבלים התחייבויות, והסכומים שלהם יגדלו. 2026 היא שנה חלקית (הנתונים נמשכו בנובמבר 2026).
 - **אינפלציה.** כברירת מחדל הסכומים בדולרים של {C.CPI_BASE_YEAR}: כל שנה מוכפלת ביחס בין מדד המחירים לצרכן (CPI-U, ממוצע שנתי, הלשכה האמריקאית לסטטיסטיקה של העבודה) בשנת {C.CPI_BASE_YEAR} לבין המדד בשנת ההכרזה. המתג בסרגל הצד מחזיר לדולרים נומינליים. ל-2026 משמש ממוצע ינואר–נובמבר.
-- **Statewide:** 50.7% מעלות השיקום (בדולרים נומינליים) שייכים לפרויקטים ברמת המדינה כולה. הם נספרים במדינה ובסיכומים, אבל לא במפת המחוזות.
+- **Statewide:** 50.7% מעלות השיקום (בדולרים נומינליים) שייכים לפרויקטים ברמת המדינה כולה. הם נספרים במדינה ובסיכומים, וגם במפה.
 - **קורונה** מוסתרת כברירת מחדל: 31% מכלל עלות השיקום (בדולרים נומינליים), כולה בהכרזות של 2020.
 - **הכרזה** נספרת פעם אחת, גם אם כללה מחוזות רבים.
 """
@@ -38,22 +37,12 @@ ABOUT_DATA = f"""
 
 def render_header():
     st.title("אסונות בארה״ב והתגובה הפדרלית, 1953–⁠2026")  # word joiner: never wrap inside the range
-    how, intro = st.columns([2, 3], gap="large")  # columns run left to right, so the intro sits on the right
-    intro.markdown(
-        "**השאלה המרכזית:** האם הזינוק במספר הכרזות האסון מאז 1953 משקף עלייה בנזק לתשתיות הציבוריות "
-        "ובמימון הפדרלי, או שינוי במדיניות ההכרזה והמימון?\n\n"
-        "הדף מחבר שני מאגרים של FEMA: כל הכרזות האסון מ-1953, ופרויקטי השיקום של תשתיות ציבוריות "
-        "(כבישים, גשרים, מבני ציבור, מים וחשמל) שמומנו בתוכנית Public Assistance (PA) מ-1999. "
-        "**נזק** הוא עלות השיקום המוערכת של הפרויקטים, ו**מימון פדרלי** הוא החלק שהממשל הפדרלי התחייב לשלם. "
-        "ארבעה חלקים עונים על השאלה: מגמות לאורך זמן, סוגי האסון שמאחורי קפיצות הנזק, עונתיות ופיזור גיאוגרפי.")
-    how.markdown(
-        "**איך משתמשים**\n\n"
-        "- הכפתורים בראש הדף עוברים בין חלקי הדשבורד. המסננים בסרגל הצד חלים על כל העמודים ונשמרים במעבר, "
-        "וגם בכתובת הדף: אפשר לרענן או לשלוח קישור לתצוגה המסוננת.\n"
-        "- גרירת מלבן על ציר הזמן בחלק המגמות בוחרת טווח שנים.\n"
-        "- סימון מחוזות (מלבן או לאסו) בגרף הפיזור של המחוזות מסמן אותם במפה.\n"
-        "- התיבה 'איתור מחוז' בחלק הגיאוגרפי מוצאת מחוז לפי שמו ופותחת את כרטיס המחוז.\n"
-        "- מעבר עם העכבר מציג ערכים מדויקים.")
+    st.markdown(
+        "הדוח בוחן את אסונות הטבע והחירום בארה״ב דרך שני מאגרים של FEMA (אתר OpenFEMA): כל הכרזות האסון מאז 1953, "
+        "ופרויקטי השיקום של תשתיות ציבוריות מאז 1999. **נזק מוערך** הוא עלות השיקום, **ומימון פדרלי** הוא החלק "
+        "שהממשל התחייב לשלם.\n\n"
+        "**השאלה המרכזית:** האם הזינוק במספר הכרזות האסון מאז 1953 משקף עלייה בנזק המוערך לתשתיות הציבוריות "
+        "ובמימון הפדרלי, או שינוי במדיניות ההכרזה והמימון?")
 
 
 def state_to_params(s):
@@ -91,7 +80,7 @@ def params_to_state(p):
 
 
 def reset_filters():
-    """on_click of the reset button (runs before the rerun): every default back, county brushing cleared."""
+    """on_click of the reset button (runs before the rerun): every default back, map focus cleared."""
     for key, value in DEFAULTS.items():
         st.session_state[key] = copy(value)
 
@@ -109,7 +98,8 @@ def _on_nav():
 def render_nav(pages, current):
     """The page menu: one row of rounded pills above the page, the open page selected."""
     st.session_state[NAV_KEY] = current.title   # a click elsewhere, a link or the browser's back button moved the page
-    st.pills("עמודים", [p.title for p in pages], key=NAV_KEY, on_change=_on_nav, label_visibility="collapsed",
+    icons = {p.title: f":material/counter_{i}: " for i, p in enumerate(pages) if i}   # the opening page has no number
+    st.pills("עמודים", [p.title for p in pages], format_func=lambda t: icons.get(t, "") + t, key=NAV_KEY, on_change=_on_nav, label_visibility="collapsed",
              width="stretch")   # full row, so the rtl CSS puts the pills on the right
 
 
@@ -132,7 +122,7 @@ def sidebar_filters():
         real = st.toggle(
             f"דולרים של {C.CPI_BASE_YEAR} (מתואם אינפלציה)", key="real_dollars",
             help=f"מתרגם כל סכום לדולרים של {C.CPI_BASE_YEAR} לפי מדד המחירים לצרכן (CPI-U) של שנת ההכרזה, "
-                 "כדי שעלייה בנזק לא תשקף רק עליית מחירים. כבוי: דולרים נומינליים. החלק הפדרלי בכל שנה לא משתנה; בסיכום של כמה שנים הוא זז מעט, כי שנים מוקדמות מקבלות משקל גדול יותר.")
+                 "כדי שעלייה בנזק המוערך לא תשקף רק עליית מחירים. כבוי: דולרים נומינליים. החלק הפדרלי בכל שנה לא משתנה; בסיכום של כמה שנים הוא זז מעט, כי שנים מוקדמות מקבלות משקל גדול יותר.")
         covid = st.toggle(
             "כולל הכרזות קורונה", key="include_covid",
             help="167 הכרזות הקורונה (2020–2021) אחראיות ל-31% מכלל עלות השיקום (בדולרים נומינליים). כברירת מחדל הן מוסתרות, "
@@ -148,7 +138,7 @@ def sidebar_filters():
             help="לחיצה מסירה או מחזירה סוג. סוגי האירוע של FEMA (incidentType) מקובצים לשמונה קבוצות. 'ביולוגי' הוא הקורונה בלבד, "
                  "ולכן הוא ריק כשהקורונה מוסתרת.")
         st.button("איפוס מסננים", key="reset_filters", on_click=reset_filters, use_container_width=True,
-                  help="חזרה לברירות המחדל (1999–2023, דולרים מתואמים, בלי קורונה, כל הסוגים) וניקוי סימון המחוזות והחיפוש.")
+                  help="חזרה לברירות המחדל (1999–2023, דולרים מתואמים, בלי קורונה, כל הסוגים) ואיפוס המדינה שנבחרה במפה.")
         with st.expander("על הנתונים"):
             st.markdown(ABOUT_DATA)
     params = state_to_params(st.session_state)
@@ -185,12 +175,12 @@ def render_kpis(t, f):
     tiles = [
         ("הכרזות", f"{k['n_declarations']:,}",
          "הכרזות האסון בבחירה. כל הכרזה נספרת פעם אחת, גם אם כללה מחוזות רבים."),
-        ("נזק (עלות שיקום מוערכת)" + star, C.fmt_money(k["damage"]) if money else "—",
+        ("נזק מוערך (עלות שיקום)" + star, C.fmt_money(k["damage"]) if money else "—",
          "סכום העלות המוערכת של פרויקטי השיקום (projectAmount), כולל פרויקטים ברמת Statewide."),
         ("מימון פדרלי" + star, C.fmt_money(k["federal"]) if money else "—",
          "הסכום שהממשל הפדרלי התחייב לשלם לפרויקטים (federalShareObligated)."),
         ("שיעור המימון הפדרלי" + star, "—" if k["federal_share"] != k["federal_share"] else f"{k['federal_share']:.0%}",
-         "מימון פדרלי חלקי הנזק: איזה חלק מעלות השיקום מממן הממשל הפדרלי."),
+         "מימון פדרלי חלקי הנזק המוערך: איזה חלק מעלות השיקום מממן הממשל הפדרלי."),
     ]
     for col, (label, value, help_text) in zip(st.columns(4)[::-1], tiles):  # first tile on the right (RTL)
         col.metric(label, value, help=help_text)
@@ -219,7 +209,7 @@ def render_links(pages):
     for col, page, (name, _, question) in zip(st.columns(4)[::-1], pages, PAGES):  # first page on the right (RTL)
         with col.container(border=True):
             st.page_link(page)
-            finding = C.FINDINGS[name].replace("–", "–\u2060")  # word joiner: never wrap inside a range
+            finding = C.CARDS[name].replace("–", "–\u2060")  # word joiner: never wrap inside a range
             st.markdown(f"**{question}**\n\n{finding}")
 
 
@@ -227,12 +217,15 @@ def main():
     st.set_page_config(page_title="אסונות בארה״ב והתגובה הפדרלית", layout="wide",
                        initial_sidebar_state="expanded")
     st.markdown(C.RTL_CSS, unsafe_allow_html=True)
+    if (st.context.locale or "").startswith(("he", "ar", "fa", "ur")):  # the browser's language, not the page's
+        st.markdown(C.RTL_BROWSER_CSS, unsafe_allow_html=True)
 
     def home():
+        # one text colour on the opening page: captions are gray by default
+        st.markdown(f"<style>[data-testid='stCaptionContainer'] {{color: {C.INK}; opacity: 1;}}</style>", unsafe_allow_html=True)
         render_header()
         st.markdown(C.ANSWER)
-        st.caption(f"הסכומים והממצאים שבכרטיסים הם ל-1999–2023, בדולרים של {C.CPI_BASE_YEAR} ובלי קורונה. הם קבועים ולא משתנים "
-                   "עם המסננים.")
+        st.caption(f"הסכומים והממצאים שבכרטיסים הם ל-1999–2023, בדולרים של {C.CPI_BASE_YEAR} ובלי קורונה.")
         if f is not None:
             render_kpis(t, f)
         render_links(view_pages)

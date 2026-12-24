@@ -12,7 +12,7 @@ from dashboard.config import (AXIS, FUNDING_INCOMPLETE_FROM, GROUP_COLORS, GROUP
                               INK_2, MONEY_FROM, PARTIAL_YEAR, SURFACE, base_layout, finding, fmt_money, style_axes)
 from dashboard.data import damage_by_year_group
 
-MODES = ["סכום ($)", "אחוז מהנזק השנתי"]
+MODES = ["סכום ($)", "אחוז מהנזק השנתי המוערך"]
 INCOMPLETE_OPACITY = 0.4   # years from FUNDING_INCOMPLETE_FROM on: their color at this opacity over white
 LABEL_PX = 40                # the two label lines over a circle
 MAX_D, MAX_D_SHARE = 46, 34  # largest circle; shares are often large in neighbouring years, so about one column wide
@@ -23,7 +23,7 @@ ROW_PX = MAX_D + LABEL_PX + 2  # a label fits between two largest circles, one a
 KEY_PX, KEY_GAP_PX = 70, 24  # strip above the rows: the size key, then room for the top row's labels
 MARGIN_T, MARGIN_B = 10, 60
 
-EXPLANATION = ("כל שורה היא סוג אסון וכל עמודה היא שנה, וגודל העיגול הוא הנזק. עיגול גדול הוא קפיצה: העמודה "
+EXPLANATION = ("כל שורה היא סוג אסון וכל עמודה היא שנה, וגודל העיגול הוא הנזק המוערך. עיגול גדול הוא קפיצה: העמודה "
                "אומרת מתי, והשורה אומרת איזה סוג אסון אחראי.")
 
 
@@ -98,8 +98,8 @@ def damage_figure(df, percent=False):
                         line=dict(color=SURFACE, width=1)),
             text=d.label, textposition="top center", textfont=dict(size=14, color=INK), cliponaxis=False,
             customdata=d[["damage_txt", "share_txt", "total_txt", "note"]].to_numpy(),
-            hovertemplate=("%{x} · " + GROUP_LABELS[g] + "<br><b>%{customdata[0]}</b> נזק"
-                           "<br>חלק מהנזק השנתי: %{customdata[1]}<br>%{customdata[2]} נזק כולל בשנה"
+            hovertemplate=("%{x} · " + GROUP_LABELS[g] + "<br><b>%{customdata[0]}</b> נזק מוערך"
+                           "<br>חלק מהנזק השנתי המוערך: %{customdata[1]}<br>%{customdata[2]} נזק מוערך כולל בשנה"
                            "%{customdata[3]}<extra></extra>"),
             hoverlabel=dict(align="right"))
     values, texts = size_key(top, percent)
@@ -109,7 +109,7 @@ def damage_figure(df, percent=False):
         marker=dict(size=[diameter(v, top, percent) for v in values], opacity=1, color=AXIS, line_width=0),
         hoverinfo="skip", cliponaxis=False)
     fig.add_annotation(x=1, xref="paper", xanchor="right", y=1, yref="paper", yanchor="top", showarrow=False,
-                       text="מקרא: חלק מהנזק השנתי" if percent else "מקרא: הנזק לפי גודל העיגול",
+                       text="מקרא: חלק מהנזק השנתי המוערך" if percent else "מקרא: הנזק המוערך לפי גודל העיגול",
                        font=dict(size=15, color=INK))
     if years and years[-1] >= FUNDING_INCOMPLETE_FROM:  # tinted years always sit at the right end
         first = max(years[0], FUNDING_INCOMPLETE_FROM)
@@ -135,23 +135,23 @@ def damage_figure(df, percent=False):
 
 
 def render(t, f):
-    st.header("אילו סוגי אסון אחראים לקפיצות בנזק?", anchor="damage-types")
+    st.header("אילו סוגי אסון אחראים לקפיצות בנזק המוערך?", anchor="damage-types")
     st.markdown(finding("damage_types"))
     st.caption(EXPLANATION)
     df = damage_by_year_group(t, f)
     if df.empty or df.damage.sum() <= 0:
-        st.info(f"נתוני הנזק מתחילים ב-{MONEY_FROM}. בחרו בסרגל הצד טווח שנים שמגיע לפחות עד {MONEY_FROM}."
+        st.info(f"נתוני הנזק המוערך מתחילים ב-{MONEY_FROM}. בחרו בסרגל הצד טווח שנים שמגיע לפחות עד {MONEY_FROM}."
                 if f.years[1] < MONEY_FROM else
-                "אין נתוני נזק לסינון הנוכחי. בדקו את סוגי ההכרזה והאסון בסרגל הצד (להכרזות FM אין כספי PA).")
+                "אין נתוני נזק מוערך לסינון הנוכחי. בדקו את סוגי ההכרזה והאסון בסרגל הצד (להכרזות FM אין כספי PA).")
         return
     notes = []
     if f.years[0] < MONEY_FROM:
-        notes.append(f"הנזק מוצג מ-{MONEY_FROM}.")
+        notes.append(f"הנזק המוערך מוצג מ-{MONEY_FROM}.")
     if f.years[1] >= FUNDING_INCOMPLETE_FROM:
         notes.append(f"עיגולים בהירים (מ-{FUNDING_INCOMPLETE_FROM}): אסונות שעדיין מקבלים מימון.")
     if notes:
         st.caption("  \n".join(notes))
-    percent = st.radio("הצגת הנזק", MODES, horizontal=True, key="damage_mode") == MODES[1]
+    percent = st.radio("הצגת הנזק המוערך", MODES, horizontal=True, key="damage_mode") == MODES[1]
     st.plotly_chart(damage_figure(df, percent), use_container_width=True, theme=None, key="damage_chart")
     if df[(df.year == 2001) & (df.disasterGroup == "Fire")].damage.sum() > 1e9:  # DR-1391-NY, filed as Fire
-        st.caption("הנזק משריפות ב-2001 הוא כמעט כולו מתקפת 11 בספטמבר.")
+        st.caption("הנזק המוערך משריפות ב-2001 הוא כמעט כולו מתקפת 11 בספטמבר.")

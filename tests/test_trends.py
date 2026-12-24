@@ -61,7 +61,7 @@ def test_timeline_default(t):
     notes = [plain(a.text) for a in lay.annotations]
     assert {REF_NAME, "מימון חלקי"} <= set(notes)
     peak = money.loc[money.damage.idxmax()]                                   # direct labels at the peak year
-    assert f"{config.fmt_money(peak.damage)}  נזק (עלות שיקום מוערכת)" in notes
+    assert f"{config.fmt_money(peak.damage)}  נזק מוערך (עלות שיקום)" in notes
     assert f"{config.fmt_money(peak.federal)}  מימון פדרלי" in notes
 
 
@@ -141,31 +141,16 @@ def test_timeline_brush_sets_year_range(monkeypatch, selection, expected):
     (dict(years=(config.FIRST_YEAR, config.LAST_YEAR), include_covid=True), 2, 0),
     (dict(groups=("Flood",)), 2, 0),
     (dict(years=(2024, 2026)), 2, 0),        # incomplete funding: drawn lighter, no note needed
-    (dict(years=(1960, 1980)), 2, 1),        # no money in range: gray context + a note
-    (dict(decl_types=("FM",)), 1, 2),        # no PA money: declarations only
+    (dict(years=(1960, 1980)), 2, 0),        # no money in range: the money panels still show every money year
+    (dict(decl_types=("FM",)), 1, 1),        # no PA money: declarations only
     (dict(groups=()), 0, 1),                 # nothing to draw
 ])
 def test_render(kw, charts, infos):
     at = AppTest.from_string(SCRIPT.format(root=str(config.ROOT), kw=kw)).run(timeout=180)
     assert not at.exception
     assert (len(at.get("plotly_chart")), len(at.info), len(at.dataframe)) == (charts, infos, 0)   # no tables
-    assert at.header[0].value == "מגמות לאורך זמן: האם ההכרזות עולות יחד עם הנזק והמימון?"
+    assert at.header[0].value == "האם יותר הכרזות אומרות יותר נזק מוערך?"
     assert not at.expander
-
-
-def test_index_mode_without_base_hides_the_chart():
-    """COVID alone has no data in the base years: one note, no empty axes, and the scatter below still drawn."""
-    at = AppTest.from_string(SCRIPT.format(root=str(config.ROOT), kw=dict(groups=("Biological",), include_covid=True)))
-    at.session_state["timeline_mode"] = T.MODES[1]
-    at.run(timeout=180)
-    assert not at.exception
-    assert len(at.get("plotly_chart")) == 1 and [i.value for i in at.info if i.value.startswith("אין מדד לאף סדרה")]
-
-
-def test_render_single_year_text():
-    at = AppTest.from_string(SCRIPT.format(root=str(config.ROOT), kw=dict(years=(1970, 1970)))).run(timeout=180)
-    assert not at.exception
-    assert any("(1970)" in c.value for c in at.caption) and "(1970)" in at.info[0].value      # not "1970–1970"
 
 
 def test_index_mode(t):
