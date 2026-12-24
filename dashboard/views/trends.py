@@ -301,7 +301,6 @@ def _on_timeline_select(key="timeline_chart"):
 
 
 def render(t: dict, f: Filters) -> None:
-    st.header("האם יותר הכרזות אומרות יותר נזק מוערך?", anchor="trends")
     st.markdown(INTRO)
     st.markdown(DATA_NOTE)
     decl, money = yearly_declarations(t, f), yearly_money(t, f)

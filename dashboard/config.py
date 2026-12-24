@@ -140,12 +140,23 @@ CARDS = {
 }
 
 
+# Each view page's title, shown in the dark band at the top
+PAGE_TITLES = {
+    "trends": "האם יותר הכרזות אומרות יותר נזק מוערך?",
+    "damage_types": "אילו סוגי אסון אחראים לקפיצות בנזק המוערך?",
+    "seasonality": "מתי בשנה פוגע כל סוג אסון, ומתי נגרם הנזק המוערך?",
+    "geography": "לאן הולך הכסף הפדרלי?",
+}
+
+
 def finding(view):
     """The finding of one view module as markdown, with the selection it holds for."""
     return f"**מה מצאנו** (1999–2023, בלי קורונה, בלי קשר למסננים): {FINDINGS[view]}"
 
 
 SIDEBAR_PX = 280              # the filters panel: fixed width, the reader cannot drag it wider
+BANNER_KEY = "banner"         # key of the dark band behind the page pills and the page title
+BANNER = "#1f2d3d"            # near-neutral, so it does not read as one of the data colours
 NAV_KEY = "page_nav"          # key of the page pills (app.py); its container gets the class st-key-page_nav
 
 # A Hebrew browser makes the slider place its handles right-to-left: turn the blue fill and end labels the same way
@@ -208,8 +219,8 @@ RTL_CSS = f"""<style>
 [data-testid="stSidebarUserContent"] [data-testid="stSliderTickBar"], [data-testid="stSidebarUserContent"] [data-testid="stSliderThumbValue"] {{font-size: .85rem;}}
 [data-testid="stExpander"] summary [data-testid="stIconMaterial"] {{margin-left: .35rem;}}
 /* readable for older viewers on a shared screen: captions at full size and darker than Streamlit's pale gray */
-[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {{font-size: .95rem; color: #4d4d4d;}}
-/* the page menu: a row of rounded pills at the top of every page, the open page in blue */
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {{font-size: .95rem; color: #4d4d4d; opacity: 1;}}
+/* the page menu: a row of rounded pills at the top of every page, the open page in white */
 [data-testid="stButtonGroup"] {{direction: rtl;}}
 .st-key-{NAV_KEY} [data-testid="stButtonGroup"] > div {{justify-content: flex-start; gap: .4rem;}}
 .st-key-{NAV_KEY} button {{border-radius: 999px !important; padding: .35rem 1.05rem; font-size: 1rem;}}
@@ -221,4 +232,18 @@ RTL_CSS = f"""<style>
 :is([data-testid="stAppViewBlockContainer"], [data-testid="stMainBlockContainer"]) h1 {{font-size: 2.25rem;}}
 :is([data-testid="stAppViewBlockContainer"], [data-testid="stMainBlockContainer"]) h2 {{font-size: 1.75rem;}}
 :is([data-testid="stAppViewBlockContainer"], [data-testid="stMainBlockContainer"]) h3 {{font-size: 1.3rem;}}
+/* the dark band: Streamlit's top bar and the banner under it, stretched to the full width by a clipped shadow */
+[data-testid="stHeader"] {{background: {BANNER};}}
+[data-testid="stHeader"] :is(button, a, span, svg) {{color: {SURFACE} !important;}}
+[data-testid="stMainBlockContainer"] {{padding-top: 3.75rem;}}
+.st-key-{BANNER_KEY} {{background: {BANNER}; padding: 0 0 1.25rem; box-shadow: 0 0 0 100vmax {BANNER}; clip-path: inset(-4rem -100vmax 0);}}
+.st-key-{BANNER_KEY} :is(h1, h2) {{color: {SURFACE};}}
+.st-key-{NAV_KEY} button {{background: transparent; border-color: #8fa0b3; color: {SURFACE};}}
+.st-key-{NAV_KEY} button:hover {{background: #34465a;}}
+/* the open page: Streamlit marks it with data-selected, versions before that with the test id */
+.st-key-{NAV_KEY} button:is([data-selected="true"], [data-testid="stBaseButton-pillsActive"]) {{background: {SURFACE} !important; border-color: {SURFACE} !important; color: {BANNER} !important;}}
+/* white cards on the gray page: charts, number tiles, opening-page links */
+:is([data-testid="stPlotlyChart"], .stPlotlyChart), [data-testid="stMetric"],
+[data-testid="stColumn"]:has([data-testid="stPageLink"]) {{background: {SURFACE}; border-radius: .5rem;}}
+[data-testid="stMetric"] {{padding: .75rem 1rem;}}
 </style>"""

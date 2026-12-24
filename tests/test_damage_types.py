@@ -126,7 +126,6 @@ def test_render(kw, charts):
     at = AppTest.from_string(SCRIPT.format(root=str(config.ROOT), kw=kw)).run(timeout=180)
     assert not at.exception
     assert (len(at.get("plotly_chart")), len(at.info), len(at.dataframe)) == (charts, 1 - charts, 0)   # no tables
-    assert at.header[0].value == "אילו סוגי אסון אחראים לקפיצות בנזק המוערך?"
     if not charts:
         return
     years = kw.get("years", config.DEFAULT_YEARS)

@@ -144,7 +144,6 @@ def test_render(kw, state):
         at.session_state[key] = value
     at.run()
     assert not at.exception, [e.value for e in at.exception]
-    assert at.header[0].value == "לאן הולך הכסף הפדרלי?"
     if kw.get("years", (0, 2023))[1] < C.MONEY_FROM or kw.get("decl_types") == ("FM",):
         assert not at.get("plotly_chart") and len(at.info) == 1 and not at.selectbox
         return

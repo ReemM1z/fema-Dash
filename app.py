@@ -35,8 +35,18 @@ ABOUT_DATA = f"""
 """
 
 
+def render_banner(pages, current):
+    """The dark band at the top of every page: the page menu and the page title."""
+    with st.container(key=C.BANNER_KEY):
+        render_nav(pages, current)
+        name = current.url_path
+        if name in C.PAGE_TITLES:
+            st.header(C.PAGE_TITLES[name], anchor=name.replace("_", "-"))
+        else:
+            st.title("אסונות בארה״ב והתגובה הפדרלית, 1953–⁠2026")  # word joiner: never wrap inside the range
+
+
 def render_header():
-    st.title("אסונות בארה״ב והתגובה הפדרלית, 1953–⁠2026")  # word joiner: never wrap inside the range
     st.markdown(
         "הדוח בוחן את אסונות הטבע והחירום בארה״ב דרך שני מאגרים של FEMA (אתר OpenFEMA): כל הכרזות האסון מאז 1953, "
         "ופרויקטי השיקום של תשתיות ציבוריות מאז 1999. **נזק מוערך** הוא עלות השיקום, **ומימון פדרלי** הוא החלק "
@@ -245,7 +255,7 @@ def main():
     target = st.session_state.pop(NAV_TARGET, None)
     if target and target != current.title:
         st.switch_page(next(p for p in pages if p.title == target))
-    render_nav(pages, current)
+    render_banner(pages, current)
     f = sidebar_filters()  # here and not inside a page, so the filters keep their values on every page
     if f is not None:
         with st.spinner("טוען נתונים…"):
