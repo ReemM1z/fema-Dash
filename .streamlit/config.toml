@@ -1,8 +1,8 @@
 [theme]
 base = "light"
 primaryColor = "#257de0"
-backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#f9f9f9"
+backgroundColor = "#f4f6f8"
+secondaryBackgroundColor = "#ffffff"
 textColor = "#191919"
 font = "sans serif"
 baseFontSize = 18   # one step above the default 16: the dashboard is shown on a screen to older viewers

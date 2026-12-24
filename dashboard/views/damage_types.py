@@ -135,7 +135,6 @@ def damage_figure(df, percent=False):
 
 
 def render(t, f):
-    st.header("אילו סוגי אסון אחראים לקפיצות בנזק המוערך?", anchor="damage-types")
     st.markdown(finding("damage_types"))
     st.caption(EXPLANATION)
     df = damage_by_year_group(t, f)

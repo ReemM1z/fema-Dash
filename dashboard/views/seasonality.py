@@ -97,7 +97,6 @@ def damage_summary(md, years):
 
 
 def render(t, f):
-    st.header("מתי בשנה פוגע כל סוג אסון, ומתי נגרם הנזק המוערך?", anchor="seasonality")
     st.markdown(finding("seasonality"))
     st.caption(EXPLANATION)
     ms = monthly_declaration_share(t, f)

@@ -58,7 +58,6 @@ def test_defaults_and_kpis(at):
     assert at.button_group(key="decl_types").value == C.DECL_TYPES
     assert at.button_group(key="groups").value == C.GROUP_ORDER
     assert at.session_state["map_state"] is None
-    assert at.title[0].value.startswith("אסונות")
     k = D.kpis(D.load_tables(), APP_DEFAULT)
     assert len(at.metric) == 4 and all(m.help for m in at.metric)
     assert metric(at, "הכרזות") == f"{k['n_declarations']:,}"
@@ -184,4 +183,7 @@ def test_full_app_runs(state, page, open_page):
     assert not at.exception, [e.value for e in at.exception]
     if not state:
         assert len(at.get("plotly_chart")) == CHARTS[page]
-        assert len(at.title) == (page == "home") and len(at.metric) == 4
+        assert len(at.metric) == 4
+        titles = [x.value for x in at.main.header]
+        assert titles == ([] if page == "home" else [C.PAGE_TITLES[page]])
+        assert [x.value[:6] for x in at.title] == (["אסונות"] if page == "home" else [])

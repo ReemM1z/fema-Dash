@@ -149,7 +149,6 @@ def test_render(kw, charts, infos):
     at = AppTest.from_string(SCRIPT.format(root=str(config.ROOT), kw=kw)).run(timeout=180)
     assert not at.exception
     assert (len(at.get("plotly_chart")), len(at.info), len(at.dataframe)) == (charts, infos, 0)   # no tables
-    assert at.header[0].value == "האם יותר הכרזות אומרות יותר נזק מוערך?"
     assert not at.expander
 
 
