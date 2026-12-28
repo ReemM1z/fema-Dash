@@ -164,7 +164,7 @@ def yearly_money(_t, f):
 @cached
 def damage_by_year_group(_t, f):
     """Long year x disasterGroup money for the selected years from MONEY_FROM on; every year x every
-    group present (GROUP_ORDER = stack order), zeros filled."""
+    group present (in GROUP_ORDER), zeros filled."""
     d = _in_years(apply_dims(_t["pa_yearly"], f), f, MONEY_FROM)
     idx = pd.MultiIndex.from_product([range(max(f.years[0], MONEY_FROM), f.years[1] + 1), _present_groups(d)],
                                      names=["year", "disasterGroup"])

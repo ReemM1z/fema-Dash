@@ -56,6 +56,7 @@ def test_map_paints_every_county_with_its_state(default, geo, states, measure):
     for c, v in zip(data.customdata, data.z):
         assert z.setdefault(c[0], v) == v                       # one colour per state
     assert all(tr.marker.line.width == 0 for tr in polys)       # no county borders
+    assert all(tr.selected.marker.opacity == tr.unselected.marker.opacity == 1 for tr in polys)   # nor on a click
 
 
 def test_state_bars(default):

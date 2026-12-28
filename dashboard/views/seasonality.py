@@ -12,7 +12,8 @@ from dashboard.data import monthly_damage, monthly_declaration_share
 MONTHS_FULL = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני",
                "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"]
 SEASONS = {"חורף": [12, 1, 2], "אביב": [3, 4, 5], "קיץ": [6, 7, 8], "סתיו": [9, 10, 11]}   # meteorological seasons
-ROW_PX, BAR_PX, GAP_PX, MARGIN_T, MARGIN_B = 38, 160, 60, 82, 54
+ROW_PX, BAR_PX, GAP_PX, MARGIN_T, MARGIN_B = 38, 160, 90, 82, 82
+X_TITLES = [("חלק מההכרזות של אותו סוג אסון (%)", -6), ("חודש תחילת האירוע", -52)]   # text, px from the axis
 TITLES = ["חלק ההכרזות של כל סוג אסון בכל עונה", "חלק מהנזק המוערך לפי חודש"]
 
 EXPLANATION = ("למעלה: איך ההכרזות של כל סוג אסון מתחלקות בין ארבע העונות (כל שורה = 100%), לפי חודש תחילת "
@@ -73,6 +74,10 @@ def seasonality_figure(ms, md=None):
         fig.add_annotation(text=rtl(TITLES[r]), showarrow=False, font=dict(size=15, color=INK),
                            x=1, xref="paper", xanchor="right", yanchor="bottom", yshift=20 if r else 48,
                            y=fig.layout[f"yaxis{5 if r else ''}"].domain[1], yref="paper")
+        text, shift = X_TITLES[r]   # one x title for the four columns
+        fig.add_annotation(text=rtl(text), showarrow=False, font=dict(size=15, color=INK), x=0.5, xref="paper",
+                           y=fig.layout[f"yaxis{5 if r else ''}"].domain[0], yref="paper", yanchor="top", yshift=shift)
+    fig.update_yaxes(title_text="סוג האסון", row=1, col=1)
     fig.update_layout(base_layout(height=paper + MARGIN_T + MARGIN_B, margin=dict(l=10, r=10, t=MARGIN_T, b=MARGIN_B),
                                   dragmode=False))
     fig.update_layout(hoverlabel=dict(bgcolor=SURFACE, bordercolor=AXIS, font_color=INK, align="right"))
@@ -82,6 +87,7 @@ def seasonality_figure(ms, md=None):
     if md is not None:
         fig.update_xaxes(showline=True, showgrid=False, ticks="", row=2)
         fig.update_yaxes(tickformat=".0%", nticks=4, range=[min(0, md.share.min()), md.share.max() * 1.2], row=2)
+        fig.update_yaxes(title_text="חלק מהנזק המוערך", row=2, col=1)
     return fig
 
 

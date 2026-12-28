@@ -24,7 +24,7 @@ KEY_PX, KEY_GAP_PX = 70, 24  # strip above the rows: the size key, then room for
 MARGIN_T, MARGIN_B = 10, 60
 
 EXPLANATION = ("כל שורה היא סוג אסון וכל עמודה היא שנה, וגודל העיגול הוא הנזק המוערך. עיגול גדול הוא קפיצה: העמודה "
-               "אומרת מתי, והשורה אומרת איזה סוג אסון אחראי.")
+               "אומרת מתי, והשורה אומרת איזה סוג אסון אחראי. השורות מסודרות מהנזק הגדול לקטן, ו\"אחר\" תמיד אחרון.")
 
 
 def pct(x):
@@ -73,12 +73,18 @@ def size_key(top, percent=False):
     return values, [fmt_money(v).replace(".0", "") for v in values]
 
 
+def rows_by_damage(df):
+    """The shown groups, most to least total damage; "Other" is a mix of rare types, so it is always last."""
+    total = df.groupby("disasterGroup").damage.sum()
+    return sorted((g for g in GROUP_ORDER if g in total.index), key=lambda g: (g == "Other", -total[g]))
+
+
 def damage_figure(df, percent=False):
-    """Year x disaster-group matrix (GROUP_ORDER top-down); circle size = damage, or with percent=True the group's
+    """Year x disaster-group matrix (rows_by_damage top-down); circle size = damage, or with percent=True the group's
     share of its year, with a size key above. Years from FUNDING_INCOMPLETE_FROM on are tinted; peak_cells get direct labels."""
     df = with_shares(df)
     years = sorted(df.year.unique())
-    groups = [g for g in GROUP_ORDER if g in set(df.disasterGroup)]
+    groups = rows_by_damage(df)
     note = df.year.map(year_note)
     top = 1 if percent else df.damage.max()
     df = df.assign(damage_txt=df.damage.map(fmt_money),
@@ -124,7 +130,7 @@ def damage_figure(df, percent=False):
     style_axes(fig)
     fig.update_layout(
         yaxis=dict(type="category", categoryorder="array", categoryarray=[GROUP_LABELS[g] for g in groups],
-                   range=[len(groups) - 0.5, -0.5], tickfont_color=INK, ticks="",
+                   range=[len(groups) - 0.5, -0.5], tickfont_color=INK, ticks="", title="סוג האסון",
                    domain=[0, ROW_PX * len(groups) / paper]),
         xaxis=dict(dtick=1 if len(years) <= 15 else 2, showgrid=False, title="שנת ההכרזה",
                    range=[years[0] - 0.7, years[-1] + 0.7]),

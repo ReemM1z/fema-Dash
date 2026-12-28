@@ -99,9 +99,9 @@ def test_no_money_shows_dash_and_one_note(at, widget, key, value):
 
 def test_filters_keep_canonical_order(at):
     at.button_group(key="decl_types").set_value(["FM", "DR"])
-    at.button_group(key="groups").set_value(["Fire", "Flood"]).run()
+    at.button_group(key="groups").set_value(["Flood", "Fire"]).run()
     f = at.session_state["_filters"]
-    assert f.decl_types == ("DR", "FM") and f.groups == ("Flood", "Fire")
+    assert f.decl_types == ("DR", "FM") and f.groups == ("Fire", "Flood")
 
 
 def test_empty_groups_warns_and_skips_kpis(at):
@@ -124,9 +124,9 @@ def test_filters_round_trip_through_the_url():
     defaults = {k: app.DEFAULTS[k] for k in ("year_range", "include_covid", "real_dollars", "decl_types", "groups")}
     assert app.state_to_params(defaults) == {}                       # a clean URL at the defaults
     state = dict(defaults, year_range=(2005, 2012), include_covid=True, real_dollars=False,
-                 decl_types=["DR"], groups=["Flood", "Fire"])
+                 decl_types=["DR"], groups=["Fire", "Flood"])
     params = app.state_to_params(state)
-    assert params == {"years": "2005-2012", "covid": "1", "nominal": "1", "decl_types": "DR", "groups": "Flood,Fire"}
+    assert params == {"years": "2005-2012", "covid": "1", "nominal": "1", "decl_types": "DR", "groups": "Fire,Flood"}
     assert app.params_to_state(params) == state
 
 

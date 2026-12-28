@@ -1,0 +1,25 @@
+"""Every axis a reader sees has a name, and the page leaves room for it below the chart.
+
+Run from the project root: python -m pytest tests/test_axis_titles.py -q
+"""
+from dashboard import data as D
+from dashboard.views import damage_types, geography, seasonality, trends
+
+
+def titles(fig, *axes):
+    return [fig.layout[a].title.text for a in axes]
+
+
+def test_every_axis_is_named():
+    t, f = D.load_tables(), D.Filters()
+    lines = trends.timeline_figure(D.yearly_declarations(t, f), D.yearly_money(t, f), f.years)
+    circles = damage_types.damage_figure(D.damage_by_year_group(t, f))
+    seasons = seasonality.seasonality_figure(D.monthly_declaration_share(t, f), D.monthly_damage(t, f))
+    bars = geography.state_bars_figure(D.state_stats(t, f))
+    assert all(titles(lines, "xaxis", "xaxis2", "xaxis3", "yaxis", "yaxis2", "yaxis3"))
+    assert all(titles(circles, "xaxis", "yaxis") + titles(bars, "xaxis", "yaxis") + titles(seasons, "yaxis", "yaxis5"))
+    notes = " ".join(a.text for a in seasons.layout.annotations)        # one x title for the four columns
+    assert all(text in notes for text, _ in seasonality.X_TITLES)
+    assert bars.layout.xaxis.visible is not False
+    for fig in (trends.panel_figure(lines, (1,), 300), circles, seasons, bars):
+        assert fig.layout.margin.b >= 45

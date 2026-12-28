@@ -1,7 +1,7 @@
 """Render a report chapter (Markdown, RTL) to HTML + PDF in the course format (A4, Arial 11, 1.5 spacing).
 
-Run: python src/md_to_pdf.py report/part3_alternative_designs.md
-Reuses the stylesheet of report/part2_data_and_tasks.html so all chapters look the same; prints with headless Chrome.
+Run: python src/md_to_pdf.py ../report/final_report.md
+Reuses the stylesheet of part2_data_and_tasks.html (next to the chapter) so all chapters look the same; prints with headless Chrome.
 """
 import re
 import subprocess
@@ -10,7 +10,6 @@ from pathlib import Path
 
 import markdown
 
-ROOT = Path(__file__).resolve().parents[1]
 CHROME = Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe")
 EXTRA_CSS = """
   blockquote { margin: 0 0 12pt; padding: 6pt 9pt; background: var(--zebra); border-right: 3px solid var(--accent); color: var(--muted); font-size: 10pt; }
@@ -20,19 +19,34 @@ EXTRA_CSS = """
   table.tasks td:last-child, table.tasks th:last-child { direction: ltr; text-align: left; width: 34%; }
   figcaption { font-size: 9pt; color: var(--muted); margin-top: 2pt; }
   h3 { color: var(--ink); }
+  @page { margin: 2.5cm; @bottom-center { content: counter(page); font: 9pt Arial; color: #5b6670; } }
+  @page :first { @bottom-center { content: none; } }
+  h1 { break-before: page; margin-bottom: 10pt; }
+  p:has(+ table), p:has(+ figure) { break-after: avoid; }
+  figure img[src^="figures/"] { max-height: 7.8cm; border: 1px solid var(--line); }
+  mark { background: #fff2a8; }
+  .cover { text-align: center; padding-top: 3.5cm; }
+  .cover h1 { break-before: auto; font-size: 28pt; margin: 14pt 0 8pt; }
+  .cover .course { font-size: 13pt; color: var(--muted); }
+  .cover .sub { font-size: 14pt; }
+  .cover .kind { font-size: 13pt; font-weight: bold; margin: 26pt 0; }
+  .cover table { width: 9cm; margin: 0 auto 26pt; font-size: 11pt; }
+  .cover a { direction: ltr; unicode-bidi: isolate; }
+  td:first-child { white-space: nowrap; }
+  .cover p { margin-bottom: 12pt; }
 """
 
 
 def build(md_path: Path) -> Path:
-    css = re.search(r"<style>(.*?)</style>", (ROOT / "report/part2_data_and_tasks.html").read_text(encoding="utf-8"), re.S).group(1)
+    css = re.search(r"<style>(.*?)</style>", (md_path.parent / "part2_data_and_tasks.html").read_text(encoding="utf-8"), re.S).group(1)
     text = re.sub(r"</?div[^>]*>", "", md_path.read_text(encoding="utf-8"))
-    body = markdown.markdown(text, extensions=["tables"])
+    body = markdown.markdown(text, extensions=["tables"]).replace(" $", "\u00a0$")
     # images -> captioned figures (alt text is the caption)
     body = re.sub(r'<p><img alt="([^"]*)" src="([^"]*)" ?/?></p>', r'<figure><img src="\2" alt="\1"><figcaption>\1</figcaption></figure>', body)
     # isolate every Latin run (e.g. "horizontal position (log)", "{compare, trends}") so RTL bidi can't scramble it
-    latin = re.compile(r"\{[^{}]+\}|[0-9]*[A-Za-z][A-Za-z0-9 .,&;/'+\-]*(?:\([A-Za-z0-9 ,.\-]*\))?(?<![ .,;\-])")
-    parts = re.split(r"(<code>.*?</code>|<[^>]+>)", body, flags=re.S)
-    body = "".join(s if i % 2 else latin.sub(r'<span class="en">\g<0></span>', s) for i, s in enumerate(parts))
+    latin = re.compile(r"T[0-9]–T[0-9]|\{[^{}]+\}|[0-9]*[A-Za-z](?:[A-Za-z0-9 ,&;/'+\-]|\.(?! ))*(?:\([A-Za-z0-9 ,.%–\-]*\))?(?<![ .,;\-])|[0-9]+(?:\.[0-9]+)?%?–[0-9]+(?:\.[0-9]+)?%?")
+    parts = re.split(r"(<code>.*?</code>|<a .*?</a>|<[^>]+>)", body, flags=re.S)
+    body = "".join(s if i % 2 else latin.sub(lambda m: f'<span class="en">{m[0].replace("–", "&#8288;–&#8288;")}</span>', s) for i, s in enumerate(parts))
     # task tables ({action, target} column) read left-to-right
     body = re.sub(r'<table>(\s*<thead>(?:(?!</thead>).)*\{action, target\})', r'<table class="tasks">\1', body, flags=re.S)
     title = re.search(r"<h1>(.*?)</h1>", body).group(1)

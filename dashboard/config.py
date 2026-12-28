@@ -22,9 +22,10 @@ CPI_BASE_YEAR = 2025              # real dollars = dollars of this year (CPI-U a
 INDEX_BASE_YEARS = (1999, 2003)   # index mode of the timeline: mean of these years = 100
 INDEX_SMOOTH = 3                  # ... and a centred rolling mean over this many years
 
-# Disaster groups: fixed order = stack order (largest group at the baseline) = palette slot order.
-GROUP_ORDER = ["Hurricane/Tropical", "Severe Storm", "Flood", "Winter",
-               "Other", "Geologic", "Biological", "Fire"]
+# Disaster groups: most to least damage (1999-2023, COVID included), and "Other" always last. The filter pills and
+# view 3 use this order; view 2 re-sorts its rows by the damage in the current filter.
+GROUP_ORDER = ["Hurricane/Tropical", "Biological", "Severe Storm", "Fire",
+               "Flood", "Winter", "Geologic", "Other"]
 GROUP_COLORS = {
     "Hurricane/Tropical": "#257de0", "Severe Storm": "#f47230", "Flood": "#00b894",
     "Winter": "#f2a600", "Other": "#ee7fac", "Geologic": "#008a17",
@@ -177,7 +178,9 @@ RTL_CSS = f"""<style>
 [data-testid="stPlotlyChart"], [data-testid="stDataFrame"], [data-baseweb="slider"],
 [data-testid="stSliderTickBar"], [data-testid="stSliderTickBarMin"], [data-testid="stSliderTickBarMax"] {{direction: ltr; text-align: left;}}
 /* Plotly's toolbar gets its own strip above the chart: at the top right it covered right-aligned titles and keys */
-:is([data-testid="stPlotlyChart"], .stPlotlyChart) {{padding-top: 28px;}}  /* the class is Streamlit 1.37's name */
+:is([data-testid="stPlotlyChart"], .stPlotlyChart) {{box-shadow: 0 -28px 0 {SURFACE};}}  /* the class is Streamlit 1.37's name */
+/* a shadow and a margin, not padding: padding made the box scroll and cut off the x axis title */
+[data-testid="stElementContainer"]:has([data-testid="stPlotlyChart"]) {{overflow: visible; margin-top: 28px;}}
 :is([data-testid="stPlotlyChart"], .stPlotlyChart) .modebar-container {{top: -28px !important;}}
 /* newer Streamlit left-aligns lists and shrinks radios, buttons and page links to their content, on the left */
 [data-testid="stMarkdownContainer"] :is(ul, ol, li) {{text-align: right;}}

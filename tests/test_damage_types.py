@@ -49,10 +49,11 @@ def synthetic(totals, groups=("Hurricane/Tropical", "Flood")):
 def test_default_figure(t):
     df = frame(t)
     fig = D.damage_figure(df)
-    groups = [g for g in config.GROUP_ORDER if g in set(df.disasterGroup)]
+    groups = D.rows_by_damage(df)
+    assert groups == ["Hurricane/Tropical", "Severe Storm", "Fire", "Flood", "Winter", "Geologic", "Other"]
     assert [tr.uid for tr in rows(fig)] == groups
     assert list(fig.layout.yaxis.categoryarray) == [config.GROUP_LABELS[g] for g in groups]
-    assert list(fig.layout.yaxis.range) == [len(groups) - 0.5, -0.5]    # GROUP_ORDER reads top-down
+    assert list(fig.layout.yaxis.range) == [len(groups) - 0.5, -0.5]    # most damage on top
     for tr, g in zip(rows(fig), groups):
         d = df[(df.disasterGroup == g) & (df.damage > 0)]
         assert set(tr.y) == {config.GROUP_LABELS[g]} and sorted(tr.x) == d.year.tolist()    # no circle for $0
@@ -67,6 +68,13 @@ def test_default_figure(t):
     assert {g for _, g in labels(fig)} == set(groups)                   # the peak year of every type is named
     top = df.damage.max()
     assert f"2017<br><b>{config.fmt_money(top)}</b>" in fig.data[0].text
+
+
+def test_rows_follow_the_filter_and_other_stays_last(t):
+    assert D.rows_by_damage(frame(t, **ALL_COVID)) == config.GROUP_ORDER          # the pills match this chart
+    df = synthetic({2005: 9}, groups=("Other", "Flood", "Fire"))
+    df.loc[df.disasterGroup == "Fire", "damage"] = 1e9
+    assert D.rows_by_damage(df) == ["Fire", "Flood", "Other"]                   # even when it is the largest
 
 
 def test_percent_mode_sizes_are_shares_of_the_year(t):

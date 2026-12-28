@@ -55,7 +55,7 @@ fig, ax = plt.subplots(3, 1, figsize=(9, 7.5), sharex=True, gridspec_kw={"height
 ax[0].bar(yc.year, yc.nDR, color="#4c72b0", label="DR")
 ax[0].bar(yc.year, yc.nEM, bottom=yc.nDR, color="#55a868", label="EM")
 ax[0].bar(yc.year, yc.nFM, bottom=yc.nDR + yc.nEM, color="#c44e52", label="FM")
-ax[0].set_ylabel("declarations")
+ax[0].set_ylabel("number of declarations")
 ax[0].legend(loc="upper left", frameon=False, ncol=3)
 ax[1].fill_between(money.year, money.damageExCovid / B, color="#dd8452", alpha=0.5)
 ax[1].plot(money.year, money.federalExCovid / B, color="#8c2d04")
@@ -78,6 +78,7 @@ for col, lab, c in (("nDeclarationsExCovid", "declarations", "#4c72b0"), ("damag
 ax[0].set_yscale("log")
 ax[0].axhline(100, color="grey", lw=1, ls="--")
 ax[0].set_ylabel("index (1999-2003 = 100, log)")
+ax[0].set_xlabel("year")
 ax[0].set_title("T1: relative change on one scale", fontsize=10)
 m = money.dropna(subset=["damageExCovid", "federalShareExCovid"])
 ax[1].plot(m.damageExCovid / B, m.federalShareExCovid, color="lightgrey", lw=1, zorder=1)
@@ -99,7 +100,7 @@ bottom = np.zeros(len(py))
 for g in py.columns:
     ax.bar(py.index, py[g] / B, bottom=bottom, color=GCOL[g], label=g)
     bottom += py[g].values / B
-ax.set_ylabel("damage ($B)"); ax.set_ylim(0, 130)
+ax.set_xlabel("year"); ax.set_ylabel("damage ($B)"); ax.set_ylim(0, 130)
 ax.legend(fontsize=7, frameon=False, ncol=2)
 ax.annotate("COVID 2020\n(toggle off)", (2020, bottom[list(py.index).index(2020)]), xytext=(2009, 100), arrowprops=dict(arrowstyle="->"), fontsize=8)
 save(fig, "v2a_stacked_bars.png", "2A: Stacked bars by disaster group (T2)")
@@ -109,6 +110,7 @@ mat = np.log10(py.T.clip(lower=1e6))
 im = ax.imshow(mat, aspect="auto", cmap="Oranges")
 ax.set_yticks(range(len(py.columns)), py.columns, fontsize=8)
 ax.set_xticks(range(0, len(py), 2), py.index[::2], fontsize=8)
+ax.set_xlabel("year"); ax.set_ylabel("disaster type")
 fig.colorbar(im, ax=ax, label="log10 damage ($)")
 save(fig, "v2b_year_group_heatmap.png", "2B: Year x group heatmap (T2)")
 
@@ -120,6 +122,7 @@ for y in (2005, 2012, 2017):
     ax.text(y, -0.62, f"{y}\n${pg.loc[y].iloc[0]:.0f}B", ha="center", fontsize=8)
 ax.set_yticks(range(len(pg.columns)), pg.columns, fontsize=8)
 ax.set_ylim(len(pg.columns) - 0.5, -1.3)
+ax.set_ylabel("disaster type")
 ax.set_xlabel("year  (circle size = damage, softened scale + size key)")
 save(fig, "v2c_circle_matrix.png", "2C: Year x group circle matrix (T2)")
 
@@ -136,6 +139,7 @@ fig.colorbar(im, ax=ax[0], label="share of group's declarations")
 ax[1].bar(range(12), mdmg / mdmg.sum() * 100, color="#dd8452")
 ax[1].set_ylabel("% of damage\n(ex-COVID)")
 ax[1].set_xticks(range(12), MON)
+ax[0].set_ylabel("disaster type"); ax[1].set_xlabel("month")
 save(fig, "v3a_month_heatmap.png", "3A: Month x group heatmap + damage bars (T4, T5)")
 
 fig, axs = plt.subplots(2, 4, figsize=(11, 6), subplot_kw={"projection": "polar"})
@@ -147,6 +151,7 @@ for a, g in zip(axs.flat, dm.index):
     a.set_title(g, fontsize=9)
 for a in axs.flat[len(dm):]:
     a.set_visible(False)
+fig.text(0.88, 0.25, "angle = month\nbar length = % of\ngroup's declarations", ha="center", va="center", fontsize=9)
 save(fig, "v3b_radial_small_multiples.png", "3B: Radial small multiples, Dec next to Jan (T4)")
 
 SEASONS = {"Winter": [12, 1, 2], "Spring": [3, 4, 5], "Summer": [6, 7, 8], "Autumn": [9, 10, 11]}
@@ -157,8 +162,9 @@ for (name, ms), top, low in zip(SEASONS.items(), *axs):
     low.bar(range(3), mdmg[ms] / mdmg.sum() * 100, color="grey")
     low.set_xticks(range(3), [MON[m - 1] for m in ms])
 axs[0, 0].invert_yaxis()
-axs[0, 0].set_xlabel("% of group's declarations", fontsize=8)
-axs[1, 0].set_ylabel("% of damage")
+for top, low in axs.T:
+    top.set_xlabel("% of group's declarations", fontsize=8); low.set_xlabel("month", fontsize=8)
+axs[0, 0].set_ylabel("disaster type"); axs[1, 0].set_ylabel("% of damage")
 save(fig, "v3c_season_columns.png", "3C: One column per season (T4, T5)")
 
 # ---------- View 4: T6 + T7 ----------
@@ -185,7 +191,7 @@ top = st2.federalExCovid.sort_values().tail(12) / B
 a3.barh(top.index, top.values, color="#c44e52")
 for i, v in enumerate(top.values):
     a3.text(v, i, f" {v:.0f}", va="center", fontsize=7)
-a3.set_xlabel("federal $B (ex-COVID)"); a3.set_title("ranked states + county search box", fontsize=9)
+a3.set_xlabel("federal $B (ex-COVID)"); a3.set_ylabel("state"); a3.set_title("ranked states + county search box", fontsize=9)
 save(fig, "v4a_choropleth_and_bars.png", "4A: Choropleth (switchable measure) + ranked bars (T6, T7)")
 
 fig = plt.figure(figsize=(12, 5.5))

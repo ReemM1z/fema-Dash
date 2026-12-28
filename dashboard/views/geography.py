@@ -163,7 +163,10 @@ def map_figure(ss, geojson, measure, states, focus=None):
                 style["colorscale"] = _fade(scale["colorscale"])
         fig.add_trace(ChoroplethGL(geojson=_subset(by_id, d.fips), featureidkey="id", locations=d.fips,
                                    marker_line=border, customdata=custom[mask.to_numpy()], hovertemplate=HOVER,
-                                   name=name, **style))
+                                   name=name, **style,
+                                   # a click selects one county: without this Plotly dims all the others until the
+                                   # rerun, which flashes every county border
+                                   selected_marker_opacity=1, unselected_marker_opacity=1))
     lon, lat = D.state_borders(geojson)
     fig.add_trace(LineGL(lon=lon, lat=lat, mode="lines", line=dict(color=SURFACE, width=1), hoverinfo="skip",
                          showlegend=False, name="states"))
@@ -212,11 +215,12 @@ def state_bars_figure(ss, n=TOP_STATES, focus=None):
         hovertemplate="<b>%{y}</b><br>" + "<br>".join(_rtl(s) for s in [
             "מימון פדרלי: %{text}", "נזק מוערך: %{customdata[0]}",
             "חלק ה-Statewide מהנזק המוערך: %{customdata[1]}"]) + "<extra></extra>"))
-    fig.update_layout(**base_layout(height=CHART_HEIGHT, margin=dict(l=10, r=10, t=10, b=10), bargap=0.55,
+    fig.update_layout(**base_layout(height=CHART_HEIGHT, margin=dict(l=10, r=10, t=10, b=45), bargap=0.55,
                                     showlegend=False), hoverlabel_align="right")
     style_axes(fig)
-    fig.update_xaxes(visible=False, range=[0, (top.federal.max() if len(top) else 1) * 1.32])   # room for the larger labels
-    fig.update_yaxes(showgrid=False, ticks="", tickfont=dict(color=INK, size=14))
+    fig.update_xaxes(showticklabels=False, showgrid=False, title_text=_rtl("מימון פדרלי (דולרים)"),
+                     range=[0, (top.federal.max() if len(top) else 1) * 1.32])   # room for the larger labels
+    fig.update_yaxes(showgrid=False, ticks="", tickfont=dict(color=INK, size=14), title_text="מדינה או טריטוריה")
     return fig
 
 

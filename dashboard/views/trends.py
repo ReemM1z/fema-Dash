@@ -84,7 +84,7 @@ def _money_tick(v):
 def timeline_figure(decl, money, years, unit=""):
     """Alternative 1A. decl = yearly_declarations (every year), money = yearly_money, years = selected (first, last);
     unit = money unit for the middle panel's title ("" = none)."""
-    fig = make_subplots(rows=3, cols=1, vertical_spacing=0.1, row_heights=[0.36, 0.38, 0.26],
+    fig = make_subplots(rows=3, cols=1, vertical_spacing=0.14, row_heights=[0.36, 0.38, 0.26],
                         subplot_titles=[_rtl("1. מספר הכרזות האסון בשנה, לפי סוג ההכרזה"),
                                         _rtl("2. עלות השיקום (נזק מוערך) והמימון הפדרלי בשנה"
                                              + (f", {unit}" if unit else "")),
@@ -143,9 +143,10 @@ def timeline_figure(decl, money, years, unit=""):
     for r in (2, 3):   # money rows: no empty decades before the data starts
         fig.update_xaxes(range=[MONEY_FROM - 0.5, LAST_YEAR + 0.5], dtick=None, matches="x3", showticklabels=r == 3,
                          tickvals=list(range(2000, LAST_YEAR + 1, 2)), row=r, col=1)
-    fig.update_xaxes(title_text="שנת ההכרזה", row=3, col=1)
-    fig.update_yaxes(range=[0, peak * 1.2 or 1], tickprefix="$", ticksuffix="B", row=2, col=1)
-    fig.update_yaxes(range=_share_range(m.federalShare), tickformat=".0%", row=3, col=1)
+    fig.update_xaxes(title_text="שנת ההכרזה")
+    fig.update_yaxes(title_text="מספר ההכרזות", row=1, col=1)
+    fig.update_yaxes(range=[0, peak * 1.2 or 1], tickprefix="$", ticksuffix="B", title_text="מיליארדי דולרים", row=2, col=1)
+    fig.update_yaxes(range=_share_range(m.federalShare), tickformat=".0%", title_text="החלק הפדרלי", row=3, col=1)
     fig.update_layout(base_layout(height=660, barmode="stack", bargap=0.15, hovermode="x unified", dragmode="select",
                                   selectdirection="h", margin=dict(l=10, r=10, t=40, b=10)))
     return style_axes(fig)
@@ -277,7 +278,7 @@ def panel_figure(fig, rows, height):
         axis = out.layout["yaxis" + a[1:]]
         axis.domain = [max(scale(axis.domain[0]), 0), min(scale(axis.domain[1]), 1)]
     out.update_layout(xaxis2_showticklabels=True)   # panel 2 gets its own year labels, not only panel 3
-    out.update_layout(height=height, margin_b=90)   # the page draws charts 28px low: keep the year labels inside
+    out.update_layout(height=height, margin_b=70)   # room for the axis title
     return out
 
 
@@ -316,12 +317,12 @@ def render(t: dict, f: Filters) -> None:
 
     st.subheader("מספר ההכרזות זינק עד 1999")
     st.markdown(DECL_NOTE)
-    st.markdown(MONEY_WARNING)
     chart((1,), 300, "timeline_chart")
 
     st.subheader("מאז 1999 הנזק המוערך בשנה טיפוסית גדל בערך פי 3")
     st.markdown(MONEY_NOTE)
     if money.damage.gt(0).any():
-        chart((2, 3), 460, "money_chart")
+        chart((2, 3), 500, "money_chart")
     else:
         st.info("אין נתוני מימון לבחירה הזו: להכרזות FM אין כספי PA.")
+    st.markdown(MONEY_WARNING)
