@@ -4,6 +4,7 @@ Palette = the dataviz skill's validated reference palette (light surface). Group
 were checked with its validate_palette.js: all hard gates pass; contrast WARN -> every chart ships
 a legend or direct labels plus a table view.
 """
+from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,10 +27,13 @@ INDEX_SMOOTH = 3                  # ... and a centred rolling mean over this man
 # view 3 use this order; view 2 re-sorts its rows by the damage in the current filter.
 GROUP_ORDER = ["Hurricane/Tropical", "Biological", "Severe Storm", "Fire",
                "Flood", "Winter", "Geologic", "Other"]
+# Colours that fit the types: fire red, flood blue, winter ice blue, storm amber, geologic light green, "Other" gray.
+# Checked with the dataviz validator in the row orders of views 2 and 3: neighbours can be told apart, also under
+# colour blindness. The light ones are under 3:1 on white, so every row carries its name and its values.
 GROUP_COLORS = {
-    "Hurricane/Tropical": "#257de0", "Severe Storm": "#f47230", "Flood": "#00b894",
-    "Winter": "#f2a600", "Other": "#ee7fac", "Geologic": "#008a17",
-    "Biological": "#6a4ce2", "Fire": "#ec4647",
+    "Hurricane/Tropical": "#7b4fc9", "Severe Storm": "#f2a600", "Flood": "#2272d9",
+    "Winter": "#45b5e0", "Other": "#8a8f98", "Geologic": "#6cbf3f",
+    "Biological": "#00a08a", "Fire": "#e5393b",
 }
 GROUP_LABELS = {
     "Hurricane/Tropical": "הוריקן וסערה טרופית", "Severe Storm": "סערה קשה וטורנדו",
@@ -79,6 +83,45 @@ FONT_FAMILY = 'system-ui, -apple-system, "Segoe UI", Arial, sans-serif'
 
 MONTHS_HE = ["ינו׳", "פבר׳", "מרץ", "אפר׳", "מאי", "יוני",
              "יולי", "אוג׳", "ספט׳", "אוק׳", "נוב׳", "דצמ׳"]
+
+
+# Season names and their month labels (view 3) share a colour, so a month reads as part of its season
+SEASON_COLORS = {"חורף": "#1b64be", "אביב": "#2e7d32", "קיץ": "#c2410c", "סתיו": "#7c4a21"}
+
+
+@dataclass(frozen=True)
+class Event:
+    """What happened in one (year, disaster group). tests/test_findings.py checks titles, states and share on the data."""
+    what: str        # the tooltip's first line
+    where: str       # where most of that year's damage of the group was, after "share% מהנזק: "
+    share: str
+    titles: tuple    # words in FEMA's declaration titles
+    states: tuple
+
+
+# The years that stand out in view 1, and every circle of view 2 that reaches the size of "Fire 2001"
+EVENTS = {
+    (2001, "Fire"): Event("מתקפת 11 בספטמבר", "ניו יורק", "98%", ("FIRES AND EXPLOSIONS",), ("NY",)),
+    (2004, "Hurricane/Tropical"): Event("בעיקר ההוריקנים איוון, פרנסס, צ׳רלי וג׳ין", "פלורידה", "85%",
+                                        ("IVAN", "FRANCES", "CHARLEY", "JEANNE"), ("FL",)),
+    (2005, "Hurricane/Tropical"): Event("בעיקר הוריקן קתרינה", "לואיזיאנה ומיסיסיפי", "86%",
+                                        ("KATRINA",), ("LA", "MS")),
+    (2008, "Hurricane/Tropical"): Event("בעיקר ההוריקנים אייק וגוסטב", "טקסס ולואיזיאנה", "98%", ("IKE", "GUSTAV"), ("TX", "LA")),
+    (2012, "Hurricane/Tropical"): Event("בעיקר הוריקן סנדי", "ניו יורק וניו ג׳רזי", "96%", ("SANDY",), ("NY", "NJ")),
+    (2017, "Hurricane/Tropical"): Event("בעיקר ההוריקנים מריה ואירמה", "פוארטו ריקו ואיי הבתולה", "92%",
+                                        ("MARIA", "IRMA"), ("PR", "VI")),
+    (2018, "Hurricane/Tropical"): Event("בעיקר ההוריקנים מייקל ופלורנס", "פלורידה וצפון קרוליינה", "82%",
+                                        ("MICHAEL", "FLORENCE"), ("FL", "NC")),
+    (2020, "Hurricane/Tropical"): Event("בעיקר הוריקן לורה", "לואיזיאנה", "67%", ("LAURA",), ("LA",)),
+    (2021, "Hurricane/Tropical"): Event("בעיקר הוריקן אידה", "לואיזיאנה, ניו יורק וניו ג׳רזי", "95%",
+                                        ("IDA",), ("LA", "NY", "NJ")),
+    (2022, "Hurricane/Tropical"): Event("בעיקר ההוריקנים איאן ופיונה", "פלורידה ופוארטו ריקו", "99%",
+                                        ("IAN", "FIONA"), ("FL", "PR")),
+    (2024, "Hurricane/Tropical"): Event("בעיקר ההוריקנים הלן ומילטון",
+                                        "צפון קרוליינה, פלורידה, ג׳ורג׳יה וטנסי", "83%",
+                                        ("HELENE", "MILTON"), ("NC", "FL", "GA", "TN")),
+    (2020, "Biological"): Event("מגפת הקורונה", "", "", ("COVID",), ()),
+}
 
 
 def base_layout(**overrides):
@@ -155,9 +198,11 @@ def finding(view):
     return f"**מה מצאנו** (1999–2023, בלי קורונה, בלי קשר למסננים): {FINDINGS[view]}"
 
 
-SIDEBAR_PX = 280              # the filters panel: fixed width, the reader cannot drag it wider
+SIDEBAR_PX = 280              # the filters panel on windows under WIDE_PX; from there on it takes a third
+WIDE_PX = 1250
 BANNER_KEY = "banner"         # key of the dark band behind the page pills and the page title
 BANNER = "#1f2d3d"            # near-neutral, so it does not read as one of the data colours
+CARD_KEY = "key_year"         # start of the keys of the extreme-year cards (view 1)
 NAV_KEY = "page_nav"          # key of the page pills (app.py); its container gets the class st-key-page_nav
 
 # A Hebrew browser makes the slider place its handles right-to-left: turn the blue fill and end labels the same way
@@ -186,7 +231,7 @@ RTL_CSS = f"""<style>
 [data-testid="stMarkdownContainer"] :is(ul, ol, li) {{text-align: right;}}
 [data-testid="stMarkdownContainer"] :is(ul, ol) {{padding-left: 0; padding-right: 1.2rem;}}
 [data-testid="stMarkdownContainer"] li {{margin-left: 0; margin-right: 0; padding-left: 0; padding-right: .3rem;}}
-[data-testid="stElementContainer"]:has(> :is([data-testid="stRadio"], [data-testid="stButton"], [data-testid="stPageLink"])) {{margin-left: auto;}}
+[data-testid="stElementContainer"]:has(> :is([data-testid="stRadio"], [data-testid="stCheckbox"], [data-testid="stButton"], [data-testid="stPageLink"])) {{margin-left: auto;}}
 [data-testid="stMetricLabel"] > span:has([data-testid="stTooltipIcon"]),
 [data-testid="stCheckbox"] [data-testid="stWidgetLabel"] > span:has([data-testid="stTooltipIcon"]) {{margin-left: 0; margin-right: 6px;}}
 /* BaseWeb spaces controls with physical left/right properties: mirror them for rtl */
@@ -201,8 +246,11 @@ RTL_CSS = f"""<style>
 [data-testid="stMultiSelect"] [data-tag] > button {{padding-left: 0; padding-right: 8px;}}
 /* the filters: a fixed, narrow panel on the right (no drag-to-resize), with small controls */
 [data-testid="stAppViewContainer"] {{flex-direction: row-reverse;}}
-[data-testid="stSidebar"][aria-expanded="true"] {{width: {SIDEBAR_PX}px !important; min-width: {SIDEBAR_PX}px !important;
-  max-width: {SIDEBAR_PX}px !important;}}
+/* filters : page = 1 : 2 of the window. Narrow windows, where a third leaves the page too little room, keep SIDEBAR_PX.
+   A closed panel is marked data-collapsed, in older Streamlit aria-expanded="false" */
+[data-testid="stSidebar"]:not([aria-expanded="false"], [data-collapsed="true"]) {{--filters: {SIDEBAR_PX}px;
+  width: var(--filters) !important; min-width: var(--filters) !important; max-width: var(--filters) !important;}}
+@media (min-width: {WIDE_PX}px) {{[data-testid="stSidebar"]:not([aria-expanded="false"], [data-collapsed="true"]) {{--filters: calc(100vw / 3);}}}}
 [data-testid="stSidebar"] div[style*="col-resize"] {{display: none !important;}}
 /* ... so its open/close arrows sit on the right and point the other way */
 [data-testid="stToolbar"] > div:has([data-testid="stExpandSidebarButton"]) {{flex-direction: row-reverse;}}
@@ -225,12 +273,23 @@ RTL_CSS = f"""<style>
 [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {{font-size: .95rem; color: #4d4d4d; opacity: 1;}}
 /* the page menu: a row of rounded pills at the top of every page, the open page in white */
 [data-testid="stButtonGroup"] {{direction: rtl;}}
-.st-key-{NAV_KEY} [data-testid="stButtonGroup"] > div {{justify-content: flex-start; gap: .4rem;}}
+/* the opening page in a row of its own, at the top right, above the four pages that it leads to */
+.st-key-{NAV_KEY} [data-testid="stButtonGroup"] > div {{display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem .4rem;}}
+.st-key-{NAV_KEY} [data-testid="stButtonGroup"] > div > :first-child {{grid-column: 1 / -1; justify-self: start; width: calc(25% - .3rem);}}
+@media (max-width: {WIDE_PX - 1}px) {{
+  .st-key-{NAV_KEY} [data-testid="stButtonGroup"] > div {{grid-template-columns: repeat(2, minmax(0, 1fr));}}
+  .st-key-{NAV_KEY} [data-testid="stButtonGroup"] > div > :first-child {{width: calc(50% - .2rem);}}
+}}
 .st-key-{NAV_KEY} button {{border-radius: 999px !important; padding: .35rem 1.05rem; font-size: 1rem;}}
 [data-testid="stPageLink"] p {{font-weight: 600;}}
 /* opening-page cards: the title starts at the text's right edge (undo the link's side padding), equal heights */
 [data-testid="stPageLink"] a {{position: relative; right: -.5rem;}}
 [data-testid="stColumn"]:has([data-testid="stPageLink"]) :is([data-testid="stVerticalBlock"], [data-testid="stLayoutWrapper"]) {{height: 100%;}}
+/* the extreme-year cards on view 1: equal heights, white like the other cards */
+[data-testid="stColumn"]:has([class*="st-key-{CARD_KEY}"]) :is([data-testid="stVerticalBlock"], [data-testid="stLayoutWrapper"]) {{height: 100%;}}
+[class*="st-key-{CARD_KEY}"] {{background: {SURFACE};}}
+/* view 3's type box: as wide as its text, on the right */
+.st-key-season_type {{max-width: 22rem; margin-left: auto;}}
 /* one type scale in the main area: page title > section question > chart title (the sidebar keeps its own) */
 :is([data-testid="stAppViewBlockContainer"], [data-testid="stMainBlockContainer"]) h1 {{font-size: 2.25rem;}}
 :is([data-testid="stAppViewBlockContainer"], [data-testid="stMainBlockContainer"]) h2 {{font-size: 1.75rem;}}
@@ -238,7 +297,7 @@ RTL_CSS = f"""<style>
 /* the dark band: Streamlit's top bar and the banner under it, stretched to the full width by a clipped shadow */
 [data-testid="stHeader"] {{background: {BANNER};}}
 [data-testid="stHeader"] :is(button, a, span, svg) {{color: {SURFACE} !important;}}
-[data-testid="stMainBlockContainer"] {{padding-top: 3.75rem;}}
+[data-testid="stMainBlockContainer"] {{padding: 3.75rem 2.5rem 5rem;}}   /* narrow sides: the page has two thirds of the window */
 .st-key-{BANNER_KEY} {{background: {BANNER}; padding: 0 0 1.25rem; box-shadow: 0 0 0 100vmax {BANNER}; clip-path: inset(-4rem -100vmax 0);}}
 .st-key-{BANNER_KEY} :is(h1, h2) {{color: {SURFACE};}}
 .st-key-{NAV_KEY} button {{background: transparent; border-color: #8fa0b3; color: {SURFACE};}}
@@ -248,5 +307,6 @@ RTL_CSS = f"""<style>
 /* white cards on the gray page: charts, number tiles, opening-page links */
 :is([data-testid="stPlotlyChart"], .stPlotlyChart), [data-testid="stMetric"],
 [data-testid="stColumn"]:has([data-testid="stPageLink"]) {{background: {SURFACE}; border-radius: .5rem;}}
-[data-testid="stMetric"] {{padding: .75rem 1rem;}}
+[data-testid="stMetric"] {{padding: .75rem .9rem;}}
+[data-testid="stMetricLabel"] p {{font-size: .82rem;}}   /* "נזק מוערך (עלות שיקום)" fits beside its help icon */
 </style>"""

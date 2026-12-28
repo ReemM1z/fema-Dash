@@ -162,6 +162,21 @@ def yearly_money(_t, f):
 
 
 @cached
+def yearly_leaders(_t, f):
+    """Per selected money year with damage: the disaster group and the declaration type with the most damage, each with its
+    share of the year. Columns: group, groupShare, declType, declShare."""
+    d = _in_years(apply_dims(_t["pa_yearly"], f), f, MONEY_FROM)
+    total = d.groupby("year").damage.sum()
+    total = total[total > 0]
+    out = pd.DataFrame(index=total.index)
+    for column, name in (("disasterGroup", "group"), ("declarationType", "decl")):
+        wide = d.groupby(["year", column]).damage.sum().unstack().loc[total.index]
+        out[name if name == "group" else "declType"] = wide.idxmax(axis=1)
+        out[f"{name}Share"] = wide.max(axis=1) / total
+    return out
+
+
+@cached
 def damage_by_year_group(_t, f):
     """Long year x disasterGroup money for the selected years from MONEY_FROM on; every year x every
     group present (in GROUP_ORDER), zeros filled."""
@@ -169,6 +184,21 @@ def damage_by_year_group(_t, f):
     idx = pd.MultiIndex.from_product([range(max(f.years[0], MONEY_FROM), f.years[1] + 1), _present_groups(d)],
                                      names=["year", "disasterGroup"])
     return d.groupby(["year", "disasterGroup"])[["damage", "federal"]].sum().reindex(idx, fill_value=0.0).reset_index()
+
+
+@cached
+def big_damage(_t, f):
+    """The damage of Fire 2001 (the September 11 attacks) in the filter's dollars, whatever else the filter hides: view 2
+    explains the circles from this size up."""
+    d = apply_dims(_t["pa_yearly"], Filters(real_dollars=f.real_dollars))
+    return float(d[(d.year == 2001) & (d.disasterGroup == "Fire")].damage.sum())
+
+
+@cached
+def season_declarations(_t, f):
+    """One row per declaration in the filter: year, month of the incident's start, state, disasterGroup and FEMA's title."""
+    d = _in_years(apply_dims(_t["declarations"], f), f)
+    return d[["year", "month", "state", "disasterGroup", "declarationTitle"]].reset_index(drop=True)
 
 
 @cached
