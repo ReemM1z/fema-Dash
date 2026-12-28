@@ -25,7 +25,6 @@ from dashboard.config import (AXIS, EVENTS, CONTEXT_COLOR, DECL_COLORS, DECL_LAB
                               fmt_money, style_axes)
 from dashboard.data import Filters, yearly_declarations, yearly_leaders, yearly_money
 from dashboard import config as C
-from dashboard.views import play_map
 
 
 def _rtl(text):
@@ -410,4 +409,3 @@ def render(t: dict, f: Filters) -> None:
         st.info("אין נתוני מימון לבחירה הזו: להכרזות FM אין כספי PA.")
     st.markdown(MONEY_WARNING)
     _key_year_cards(f)
-    play_map.render(t, f)

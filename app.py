@@ -13,10 +13,9 @@ from dashboard.data import Filters, kpis, load_tables
 
 # Session-state contract shared with the views: the sidebar filters and the map focus.
 DEFAULTS = {"year_range": C.DEFAULT_YEARS, "include_covid": False, "real_dollars": True, "decl_types": C.DECL_TYPES,
-            "groups": C.GROUP_ORDER, "map_state": None, "all_years": False, "season_type": None, "season_name": None,
-            "play_state": None}
+            "groups": C.GROUP_ORDER, "map_state": None, "all_years": False, "season_type": None, "season_name": None}
 # Widgets that live on one page only: Streamlit drops their state when another page opens, unless it is set again.
-PAGE_WIDGETS = ["map_state", "all_years", "season_type", "play_state", "timeline_mode", "damage_mode", "map_measure"]
+PAGE_WIDGETS = ["map_state", "all_years", "season_type", "timeline_mode", "damage_mode", "map_measure"]
 NAV_KEY, NAV_TARGET = C.NAV_KEY, "page_nav_target"   # the page pills at the top, and the page a click asked for
 ORDERED = {"decl_types": C.DECL_TYPES, "groups": C.GROUP_ORDER}   # type filters kept in this order, whatever the click order
 

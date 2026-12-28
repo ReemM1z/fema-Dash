@@ -2,12 +2,14 @@
 
 Run from the project root: python -m pytest tests/test_damage_types.py -q
 """
+from itertools import combinations
+
 import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
 
 from dashboard import config
-from dashboard.data import Filters, big_damage, damage_by_year_group, load_tables
+from dashboard.data import Filters, big_damage, damage_by_group_state_year, damage_by_year_group, load_tables
 from dashboard.views import damage_types as D
 
 ALL_COVID = dict(years=(config.FIRST_YEAR, config.LAST_YEAR), include_covid=True)
@@ -136,11 +138,106 @@ def test_peak_cells():
     assert cells(synthetic({2000: 0, 2001: 0})) == []
 
 
+# ---------- the treemap ----------
+
+TREEMAP_CASES = [{}, ALL_COVID, dict(real_dollars=True), dict(years=(2005, 2005)), dict(years=(2024, 2026)), dict(decl_types=("EM",)),
+                 dict(groups=("Flood", "Winter"), real_dollars=True), dict(groups=("Geologic",)), dict(years=(1990, 2000))]
+
+
+def tiles(t, **kw):
+    """(damage_by_group_state_year, the treemap's nodes by id with type, state, year and the real damage of the year tiles)."""
+    d = damage_by_group_state_year(t, Filters(**kw))
+    tr = D.treemap_figure(d).data[0]
+    n = pd.DataFrame(dict(id=tr.ids, parent=tr.parents, value=tr["values"], text=tr.text, hover=tr.hovertext, label=tr.labels)).set_index("id")
+    assert n.index.is_unique and set(n.parent) - {""} <= set(n.index)
+    leaf = d.assign(id=d.disasterGroup + "/" + d.state + "/" + d.year.astype(str)).set_index("id")
+    assert set(leaf.index) == set(n.index[n.value > 0])                  # only the years carry a value
+    return d, n, leaf.join(n[["value", "parent", "hover"]])
+
+
+@pytest.mark.parametrize("kw", TREEMAP_CASES)
+def test_treemap_adds_up_to_the_circles(t, kw):
+    d, n, _ = tiles(t, **kw)
+    circles = frame(t, **kw)
+    assert d.damage.sum() == pytest.approx(circles.damage.sum())
+    by_type = circles[circles.damage > 0].groupby("disasterGroup").damage.sum()
+    assert d.groupby("disasterGroup").damage.sum().to_dict() == pytest.approx(by_type.to_dict())
+    assert config.fmt_money(circles.damage.sum()) in n.label["all"]
+    for g, damage in by_type.items():                                     # the written numbers are the real ones
+        assert n.text[g].endswith(config.fmt_money(damage)) and D.pct(damage / by_type.sum()) in n.hover[g]
+        assert config.GROUP_SHORT[g] in n.text[g] and config.GROUP_LABELS[g] in n.hover[g]
+
+
+@pytest.mark.parametrize("kw", TREEMAP_CASES)
+def test_treemap_areas(t, kw):
+    d, _, leaf = tiles(t, **kw)
+    area = leaf.groupby("disasterGroup").value.sum() / leaf.value.sum()
+    share = d.groupby("disasterGroup").damage.sum() / d.damage.sum()
+    assert area.min() >= D.MIN_TYPE_AREA - 1e-9
+    factor = leaf.value / leaf.damage                                       # inside a type every area is in its real proportion
+    assert (factor.groupby(leaf.disasterGroup).agg(lambda f: f.max() / f.min()) < 1 + 1e-9).all()
+    kept = area[area > D.MIN_TYPE_AREA + 1e-9]
+    assert (kept / share[kept.index]).max() == pytest.approx((kept / share[kept.index]).min())     # ... and so are the types not enlarged
+    note = D.enlarged_note(d)
+    for g in share.index:
+        assert (f"{config.GROUP_SHORT[g]} (" in note) == (area[g] > share[g] + 1e-9 and g not in kept.index)
+
+
+def test_type_areas():
+    s = pd.Series({"a": 0.9, "b": 0.0605, "c": 0.0385, "d": 0.001})
+    assert D.type_areas(s).to_dict() == pytest.approx({"a": 0.92 * 0.9 / 0.9605, "b": 0.92 * 0.0605 / 0.9605, "c": 0.04, "d": 0.04})
+    s = pd.Series({"a": 0.959, "b": 0.0405, "c": 0.0005})                   # b falls under the floor only after c is enlarged
+    assert D.type_areas(s).to_dict() == pytest.approx({"a": 0.92, "b": 0.04, "c": 0.04})
+    assert D.type_areas(pd.Series({"a": 0.5, "b": 0.5})).tolist() == [0.5, 0.5] and D.type_areas(pd.Series({"a": 1.0})).tolist() == [1]
+
+
+def test_treemap_order_and_small_states(t):
+    d, n, leaf = tiles(t)
+    top = [g for g in n.index if n.parent[g] == "all"]
+    assert [config.GROUP_SHORT[g] for g in top] == sorted(config.GROUP_SHORT[g] for g in top)     # alphabetical
+    for g in top:
+        states = d[d.disasterGroup == g].groupby("state").damage.sum()
+        small = states[states < D.SMALL_STATE * states.sum()].index
+        for level, expected in ((g, states.index.difference(small)), (f"{g}/more", small)):
+            shown = [i.removeprefix(f"{g}/") for i in n.index[n.parent == level] if not i.endswith("/more")]
+            assert set(shown) == set(expected) and shown == sorted(shown, key=config.STATE_HE.get)
+        assert f"עוד {len(small)} מדינות" in n.label[f"{g}/more"] and n.index[n.parent == g][-1] == f"{g}/more"
+        assert n.text[f"{g}/more"].endswith(config.fmt_money(states[small].sum()))
+    years = [i for i in n.index if n.parent[i] == "Hurricane/Tropical/LA"]
+    assert years == sorted(years) and "Hurricane Katrina<br>Hurricane Rita" in leaf.hover["Hurricane/Tropical/LA/2005"]
+    share = leaf.damage["Hurricane/Tropical/LA/2005"] / leaf[leaf.parent == "Hurricane/Tropical/LA"].damage.sum()
+    assert f"{share:.0%} מהנזק של לואיזיאנה" in leaf.hover["Hurricane/Tropical/LA/2005"]
+
+
+def test_every_state_has_a_hebrew_name(t):
+    assert set(damage_by_group_state_year(t, Filters(**ALL_COVID)).state) <= set(config.STATE_HE)
+    assert len(set(config.STATE_HE.values())) == len(config.STATE_HE)
+
+
+def test_type_names_always_have_room(t):
+    """Every combination of the type filter, at every width between the ones that type_layout checks."""
+    for years in ((1999, 2023), (2017, 2017)):
+        d = damage_by_group_state_year(t, Filters(years=years, include_covid=True))
+        total = d.groupby("disasterGroup").damage.sum().sort_index(key=lambda g: g.map(config.GROUP_SHORT))
+        for k in range(1, len(total) + 1):
+            for groups in combinations(total.index, k):
+                area = D.type_areas(total[list(groups)] / total[list(groups)].sum())
+                ratio, one_line = D.type_layout(area)
+                for width in range(713, 1034, 45):
+                    for g, (w, h) in zip(area.index, D.squarify(area.tolist(), width, D.TILES_PX, ratio)):
+                        need = D.ONE_LINE_PX if g in one_line else D.TWO_LINES_PX
+                        assert w >= need[0] - 1 and h >= need[1] - 1, (years, groups, width)
+
+
+def test_text_on():
+    assert (D.text_on("#ffffff"), D.text_on("#f2a600"), D.text_on("#7b4fc9")) == (config.INK, config.INK, config.SURFACE)
+
+
 @pytest.mark.parametrize("kw, charts", [
-    ({}, 1),
-    (ALL_COVID, 1),
-    (dict(groups=("Flood",)), 1),
-    (dict(years=(2024, 2026)), 1),
+    ({}, 2),
+    (ALL_COVID, 2),
+    (dict(groups=("Flood",)), 2),
+    (dict(years=(2024, 2026)), 2),
     (dict(years=(1960, 1980)), 0),      # before the money years
     (dict(decl_types=("FM",)), 0),      # FM has no PA money
     (dict(groups=()), 0),               # nothing selected
@@ -148,7 +245,7 @@ def test_peak_cells():
 def test_render(kw, charts):
     at = AppTest.from_string(SCRIPT.format(root=str(config.ROOT), kw=kw)).run(timeout=180)
     assert not at.exception
-    assert (len(at.get("plotly_chart")), len(at.info), len(at.dataframe)) == (charts, 1 - charts, 0)   # no tables
+    assert (len(at.get("plotly_chart")), len(at.info), len(at.dataframe)) == (charts, int(not charts), 0)   # no tables
     if not charts:
         return
     years = kw.get("years", config.DEFAULT_YEARS)
@@ -159,4 +256,4 @@ def test_render(kw, charts):
     radio = at.radio(key="damage_mode")
     assert radio.options == D.MODES and radio.value == D.MODES[0]
     radio.set_value(D.MODES[1]).run(timeout=180)
-    assert not at.exception and len(at.get("plotly_chart")) == 1
+    assert not at.exception and len(at.get("plotly_chart")) == 2

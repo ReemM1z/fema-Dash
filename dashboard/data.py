@@ -8,6 +8,7 @@ With Filters.real_dollars, apply_dims also converts money to CPI_BASE_YEAR dolla
 within a year, since both sides are scaled by the same factor.
 """
 import json
+import string
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -187,6 +188,18 @@ def damage_by_year_group(_t, f):
 
 
 @cached
+def damage_by_group_state_year(_t, f):
+    """Damage (Statewide money included) per disaster group, state and year of the selected years from MONEY_FROM on, with
+    names = the titles of the declarations behind it, oldest first ("Hurricane Katrina"). Adds up to damage_by_year_group."""
+    keys = ["disasterGroup", "state", "year"]
+    d = _in_years(apply_dims(_t["state_year"], f), f, MONEY_FROM).groupby(keys, as_index=False).damage.sum()
+    names = _in_years(apply_dims(_t["declarations"], f), f, MONEY_FROM)
+    names = names[names.hasPA].sort_values("incidentBeginDate").groupby(keys).declarationTitle.agg(
+        lambda s: [string.capwords(title) for title in s.unique()]).rename("names")
+    return d.join(names, on=keys)
+
+
+@cached
 def big_damage(_t, f):
     """The damage of Fire 2001 (the September 11 attacks) in the filter's dollars, whatever else the filter hides: view 2
     explains the circles from this size up."""
@@ -255,15 +268,6 @@ def state_stats(_t, f):
     out = s.groupby("state")[["damage", "federal"]].sum().join(levels)
     out["statewideShare"] = out.damage_statewide / out.damage.where(out.damage > 0)
     return out.reset_index().sort_values("federal", ascending=False, ignore_index=True)
-
-
-@cached
-def state_by_year(_t, f):
-    """Declarations and damage (Statewide money included) per state and year, only rows that have one of them. Ignores f.years."""
-    n = apply_dims(_t["declarations"], f).groupby(["state", "year"]).size().rename("nDeclarations")
-    damage = apply_dims(_t["state_year"], f).groupby(["state", "year"]).damage.sum()
-    out = pd.concat([n, damage[damage.index.get_level_values("year") >= MONEY_FROM]], axis=1).fillna(0)
-    return out.astype({"nDeclarations": int}).reset_index()
 
 
 @cached
