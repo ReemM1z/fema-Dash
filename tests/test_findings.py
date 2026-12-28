@@ -4,6 +4,7 @@ Run from the project root: python -m pytest tests/test_findings.py -q
 """
 from dashboard import config as C
 from dashboard import data as D
+from dashboard.views import seasonality, trends
 from dashboard.views.trends import yearly_declarations, yearly_money
 
 T, F = D.load_tables(), D.Filters(real_dollars=True)   # the app's default selection
@@ -55,3 +56,46 @@ def test_geography():
     states = D.state_stats(T, F).set_index("state").federal
     assert set(states.nlargest(3).index) == {"PR", "LA", "NY"}
     assert f"{pct(states.nlargest(3).sum() / states.sum())} מהמימון" in C.FINDINGS["geography"]
+
+
+def test_events():
+    """config.EVENTS: FEMA's titles name the event, and the listed states hold the stated share of that year's damage."""
+    f = D.Filters(years=(1999, 2026), include_covid=True)
+    decl, money = D.apply_dims(T["declarations"], f), D.apply_dims(T["state_year"], f)
+    for (year, group), e in C.EVENTS.items():
+        titles = " ".join(decl[(decl.year == year) & (decl.disasterGroup == group)].declarationTitle)
+        assert all(word in titles for word in e.titles), (year, group)
+        if e.states:
+            by_state = money[(money.year == year) & (money.disasterGroup == group)].groupby("state").damage.sum()
+            assert pct(by_state[list(e.states)].sum() / by_state.sum()) == e.share, (year, group)
+            assert set(by_state.nlargest(len(e.states)).index) == set(e.states), (year, group)
+
+
+def test_key_years():
+    """The cards on the trends page."""
+    decl, money = yearly_declarations(T, F).set_index("year"), yearly_money(T, F).set_index("year")
+    assert round(decl.total.loc[1999:2023].mean()) == trends.AVERAGE_DECL
+    for year, (_, numbers, _) in trends.KEY_YEARS.items():
+        assert numbers.startswith(f"{decl.total[year]} הכרזות") and f"\\{C.fmt_money(money.damage[year])} " in numbers
+    assert decl.total.loc[1999:2023].idxmax() == 2011 and decl.FM[2011] == 114 and "114 מהן" in trends.KEY_YEARS[2011][2]
+    d = D.apply_dims(T["declarations"], F)
+    assert d[(d.year == 2005) & d.declarationTitle.str.contains("KATRINA EVACUATION")].shape[0] == 41
+    islands = d[(d.year == 2017) & d.state.isin(["PR", "VI"])]
+    assert len(islands) == 8 and set(islands.declarationTitle) == {"HURRICANE MARIA", "HURRICANE IRMA"}
+    s = D.apply_dims(T["state_year"], F)
+    s = s[s.year == 2017]
+    assert pct(s[s.state.isin(["PR", "VI"]) & (s.disasterGroup == "Hurricane/Tropical")].damage.sum() / s.damage.sum()) == "89%"
+    for year in (2005, 2012):
+        assert C.EVENTS[year, "Hurricane/Tropical"].share in trends.KEY_YEARS[year][2]
+
+
+def test_september_note():
+    m = D.apply_dims(T["pa_year_month"], F)
+    m = m[m.year.between(*F.years)]
+    by = lambda month, col: (lambda d: d.groupby(col).damage.sum() / d.damage.sum())(m[m.month == month])
+    text = seasonality.EXPLAIN_DAMAGE
+    assert f"{pct(by(9, 'disasterGroup')['Hurricane/Tropical'])} מהנזק של ספטמבר" in text
+    assert by(9, "year").idxmax() == 2017 and f"{pct(by(9, 'year')[2017])} ממנו" in text
+    assert by(8, "year").idxmax() == 2005 and by(10, "year").idxmax() == 2012
+    share, _ = seasonality.season_share(D.monthly_declaration_share(T, F))
+    assert f"{pct(share.loc['Hurricane/Tropical', ['קיץ', 'סתיו']].sum())} מהכרזות ההוריקנים" in text

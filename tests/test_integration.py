@@ -41,14 +41,14 @@ def all_charts(at, open_page, step):
 
 def test_user_session(open_page):
     at = run(AppTest.from_file(str(C.ROOT / "app.py"), default_timeout=180), "defaults")
-    assert len(all_charts(at, open_page, "defaults")) == 6 and len(at.metric) == 4
+    assert len(all_charts(at, open_page, "defaults")) == 7 and len(at.metric) == 4
 
     at.toggle(key="include_covid").set_value(True)
     run(at, "covid")
     assert "כולל קורונה" in texts(at)
     for years in [(C.FIRST_YEAR, C.LAST_YEAR), (2024, 2026)]:
         at.slider(key="year_range").set_value(years)
-        assert len(all_charts(at, open_page, years)) == 6 and sum(m.label.endswith("*") for m in at.metric) == 3
+        assert len(all_charts(at, open_page, years)) == 7 and sum(m.label.endswith("*") for m in at.metric) == 3
     at.button_group(key="decl_types").set_value(["EM"])
     run(at, "EM only")
     at.button_group(key="groups").set_value(["Flood"])
@@ -60,7 +60,7 @@ def test_user_session(open_page):
     at.button(key="reset_filters").click()
     run(at, "reset")
     assert at.slider(key="year_range").value == C.DEFAULT_YEARS and at.toggle(key="include_covid").value is False
-    assert len(all_charts(at, open_page, "reset")) == 6
+    assert len(all_charts(at, open_page, "reset")) == 7
 
     at.radio(key="map_measure").set_value(geography.MEASURE_RATIO)
     run(at, "ratio map")

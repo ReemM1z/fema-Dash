@@ -7,7 +7,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from dashboard import config
-from dashboard.data import Filters, damage_by_year_group, load_tables
+from dashboard.data import Filters, big_damage, damage_by_year_group, load_tables
 from dashboard.views import damage_types as D
 
 ALL_COVID = dict(years=(config.FIRST_YEAR, config.LAST_YEAR), include_covid=True)
@@ -68,6 +68,21 @@ def test_default_figure(t):
     assert {g for _, g in labels(fig)} == set(groups)                   # the peak year of every type is named
     top = df.damage.max()
     assert f"2017<br><b>{config.fmt_money(top)}</b>" in fig.data[0].text
+
+
+def test_big_circles_name_their_event_in_the_tooltip(t):
+    for real in (True, False):
+        f = Filters(years=(1999, 2026), include_covid=True, real_dollars=real)
+        df, big = damage_by_year_group(t, f), big_damage(t, f)
+        fig = D.damage_figure(df, big=big)
+        explained = {(x, tr.uid) for tr in rows(fig) for x, c in zip(tr.x, tr.customdata) if c[4]}
+        large = {(r.year, r.disasterGroup) for r in df.itertuples() if r.damage >= big}
+        assert explained == large and (2001, "Fire") in large               # every circle from Fire 2001 up, no other
+    f = Filters(real_dollars=True)
+    fig = D.damage_figure(damage_by_year_group(t, f), big=big_damage(t, f))
+    text = next(s for x, s in zip(fig.data[0].x, fig.data[0].text) if x == 2005)
+    assert text == "2005<br><b>$45.8B</b>"                                  # the name is not repeated over the circle
+    assert big_damage(t, Filters(groups=("Flood",), years=(2010, 2012))) == big_damage(t, Filters())
 
 
 def test_rows_follow_the_filter_and_other_stays_last(t):

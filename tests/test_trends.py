@@ -6,7 +6,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from dashboard import config
-from dashboard.data import Filters, load_tables, yearly_declarations, yearly_money
+from dashboard.data import Filters, load_tables, yearly_declarations, yearly_leaders, yearly_money
 from dashboard.views import trends as T
 
 SCRIPT = """
@@ -39,34 +39,74 @@ def test_timeline_default(t):
     bars = [tr for tr in fig.data if tr.type == "bar"]
     assert [plain(b.name) for b in bars] == [config.DECL_LABELS[d] for d in config.DECL_TYPES]   # DR on the baseline
     assert [b.marker.color for b in bars] == [config.DECL_COLORS[d] for d in config.DECL_TYPES]
-    assert all(b.yaxis == "y" and len(b.x) == config.LAST_YEAR - config.FIRST_YEAR + 1 for b in bars)  # all years
+    assert all(b.yaxis == "y" and list(b.x) == list(range(1999, 2024)) for b in bars)     # only the selected years
     lines = {tr.line.color: tr for tr in fig.data if tr.yaxis == "y2"}
     damage, federal = lines[config.TREND_DAMAGE], lines[config.TREND_FEDERAL]
     assert damage.fill == "tozeroy" and federal.fill is None and damage.line.width == federal.line.width == 2
+    money = money[money.year.between(*years)]
     assert list(damage.y) == pytest.approx((money.damage / 1e9).tolist())    # one $B axis for both
     share = next(tr for tr in fig.data if tr.yaxis == "y3")
     assert share.mode == "lines+markers" and list(share.y) == pytest.approx(money.federalShare.tolist(), nan_ok=True)
-    assert all(tr.hovertemplate.endswith("<extra></extra>") for tr in fig.data)
+    average = next(tr for tr in fig.data if tr.hoverinfo == "skip")             # a legend key without data: the box
+    assert average.x == (None,) and plain(average.name) == "ממוצע 1999–2023: 121"   # brush reads the traces' points
+    assert all(tr.hovertemplate.endswith("<extra></extra>") for tr in fig.data if tr is not average)
 
     lay = fig.layout
     assert (lay.hovermode, lay.dragmode, lay.selectdirection, lay.barmode) == ("x unified", "select", "h", "stack")
-    assert lay.xaxis.range == (config.FIRST_YEAR - 0.5, config.LAST_YEAR + 0.5) and lay.xaxis.matches is None
-    assert lay.xaxis2.range == lay.xaxis3.range == (config.MONEY_FROM - 0.5, config.LAST_YEAR + 0.5)   # no empty decades
+    assert lay.xaxis.range == lay.xaxis2.range == lay.xaxis3.range == (1998.5, 2023.5)       # zoomed in, no gray band
+    assert lay.xaxis.matches is None and not [s for s in lay.shapes if s.type == "rect"]
     assert lay.xaxis2.matches == "x3"
     assert (lay.yaxis2.tickprefix, lay.yaxis2.ticksuffix, lay.yaxis3.tickformat) == ("$", "B", ".0%")
-    band = [s for s in lay.shapes if s.fillcolor == config.SELECTION_FILL]
-    assert sorted(s.xref for s in band) == ["x", "x2", "x3"] and {(s.x0, s.x1) for s in band} == {(1998.5, 2023.5)}
-    ref = [s for s in lay.shapes if s.type == "line"]
-    assert len(ref) == 1 and (ref[0].y0, ref[0].yref, ref[0].line.dash) == (T.STANDARD_SHARE, "y3", "dash")
+    ref = [s for s in lay.shapes if s.type == "line" and s.line.dash == "dash"]
+    assert [s.yref for s in ref] == ["y", "y3"] and ref[1].y0 == T.STANDARD_SHARE      # the average and the 75% share
+    links = [s for s in lay.shapes if s.line.dash == "dot"]                            # one line per key year and panel
+    assert sorted((s.x0, s.xref) for s in links) == sorted((y, x) for y in T.KEY_YEARS for x in ("x", "x2", "x3"))
     notes = [plain(a.text) for a in lay.annotations]
-    assert {REF_NAME, "מימון חלקי"} <= set(notes)
+    assert REF_NAME in notes and "מימון חלקי" not in notes                             # 2024+ is out of view
     peak = money.loc[money.damage.idxmax()]                                   # direct labels at the peak year
     assert f"{config.fmt_money(peak.damage)}  נזק מוערך (עלות שיקום)" in notes
     assert f"{config.fmt_money(peak.federal)}  מימון פדרלי" in notes
 
 
+def test_timeline_zooms_to_the_selection(t):
+    decl, money, _ = inputs(t)
+    fig = T.timeline_figure(decl, money, (1990, 2008))
+    assert fig.layout.xaxis.range == (1989.5, 2008.5) and fig.layout.xaxis2.range == (1998.5, 2008.5)   # money from 1999
+    fig = T.timeline_figure(decl, money, (2010, 2015), all_years=True)              # the switch: chart 1 only
+    assert fig.layout.xaxis.range == (config.FIRST_YEAR - 0.5, config.LAST_YEAR + 0.5)
+    assert len(fig.data[0].x) == config.LAST_YEAR - config.FIRST_YEAR + 1 and fig.layout.xaxis2.range == (2009.5, 2015.5)
+    line = next(s for s in fig.layout.shapes if s.yref == "y" and s.line.dash == "dash")
+    assert (line.x0, line.x1) == (2009.5, 2015.5)                                   # the average is of the selection
+    for years in [(2017, 2017), (1960, 1980), (2024, 2026), (1953, 2026)]:
+        T.timeline_figure(decl, money, years)                                       # no empty or one-year panel fails
+
+
+def test_year_ticks():
+    assert T._year_ticks(2005, 2012) == list(range(2005, 2013)) and T._year_ticks(2017, 2017) == [2017]
+    assert T._year_ticks(1999, 2023)[:3] == [2000, 2002, 2004] and T._year_ticks(1953, 2026)[0] == 1960
+
+
+def test_hover_names_what_drove_the_year(t):
+    def hover(**kw):
+        f = Filters(**kw)
+        decl, money, years = inputs(t, **kw)
+        fig = T.timeline_figure(decl, money, years, leaders=yearly_leaders(t, f))
+        lines = next(tr for tr in fig.data if tr.yaxis == "y2" and tr.mode == "markers")
+        assert fig.data.index(lines) < min(i for i, tr in enumerate(fig.data) if tr.yaxis == "y2" and "lines" in tr.mode)
+        return fig, {x: plain(c) for x, c in zip(lines.x, lines.customdata)}
+    fig, text = hover()
+    assert set(text) == set(range(1999, 2024))                                      # every year has its lines
+    assert "מריה ואירמה" in text[2017] and "הוריקן וסערה טרופית, 96% מהנזק" in text[2017]
+    assert "אסון גדול (DR), 100% מהנזק" in text[2017] and "11 בספטמבר" in text[2001]
+    assert "מה קרה" not in text[2010] and "סערה קשה וטורנדו" in text[2010]              # no single event stands out
+    shown = " ".join(plain(a.text) for a in fig.layout.annotations)
+    assert "קתרינה" not in shown and "137" not in shown                              # in the hover only
+    assert "מה קרה" not in hover(groups=("Flood",))[1][2017]                         # follows the filter
+    assert "קורונה" in hover(include_covid=True)[1][2020]
+
+
 def test_timeline_marks_incomplete_years(t):
-    decl, money, years = inputs(t)
+    decl, money, years = inputs(t, years=(1999, 2026))
     fig = T.timeline_figure(decl, money, years)
     veil = [s for s in fig.layout.shapes if s.layer == "above"]          # lightens 2024+ on the money rows
     assert sorted(s.xref for s in veil) == ["x2", "x3"]
@@ -134,6 +174,7 @@ def test_timeline_brush_sets_year_range(monkeypatch, selection, expected):
     monkeypatch.setattr(T.st, "session_state", state)
     T._on_timeline_select()
     assert state["year_range"] == expected and all(type(y) is int for y in state["year_range"])
+    assert state.get("all_years") == (None if expected == config.DEFAULT_YEARS else False)   # a drag also zooms chart 1
 
 
 @pytest.mark.parametrize("kw, charts, infos", [
@@ -141,7 +182,8 @@ def test_timeline_brush_sets_year_range(monkeypatch, selection, expected):
     (dict(years=(config.FIRST_YEAR, config.LAST_YEAR), include_covid=True), 2, 0),
     (dict(groups=("Flood",)), 2, 0),
     (dict(years=(2024, 2026)), 2, 0),        # incomplete funding: drawn lighter, no note needed
-    (dict(years=(1960, 1980)), 2, 0),        # no money in range: the money panels still show every money year
+    (dict(years=(1960, 1980)), 1, 1),        # before the money years: declarations only
+    (dict(years=(2017, 2017)), 2, 0),        # one year
     (dict(decl_types=("FM",)), 1, 1),        # no PA money: declarations only
     (dict(groups=()), 0, 1),                 # nothing to draw
 ])
@@ -150,6 +192,13 @@ def test_render(kw, charts, infos):
     assert not at.exception
     assert (len(at.get("plotly_chart")), len(at.info), len(at.dataframe)) == (charts, infos, 0)   # no tables
     assert not at.expander
+    first, last = kw.get("years", config.DEFAULT_YEARS)
+    cards = [m.value for m in at.markdown if any(m.value.startswith(f"**{y} · ") for y in T.KEY_YEARS)]
+    assert len(cards) == (sum(first <= y <= last for y in T.KEY_YEARS) if charts else 0)
+    if kw == {}:
+        assert any("יציב" in s.value for s in at.subheader)                    # the text matches what the chart shows
+        at.toggle(key="all_years").set_value(True).run(timeout=180)
+        assert not at.exception and any("זינק עד 1999" in s.value for s in at.subheader)
 
 
 def test_index_mode(t):

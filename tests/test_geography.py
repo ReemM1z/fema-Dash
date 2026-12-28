@@ -70,6 +70,20 @@ def test_state_bars(default):
     assert "Statewide" in bar.hovertemplate and bar.hovertemplate.endswith("<extra></extra>")
 
 
+def test_ratio_bars_show_the_map_measure(default):
+    ss, median = G.with_ratio(default)
+    bar = G.ratio_bars_figure(default).data[0]
+    assert len(bar.y) == G.TOP_STATES and list(bar.x) == sorted(bar.x)               # largest on top
+    assert sum(v > 0 for v in bar.x) == G.ABOVE_MEDIAN and bar.x[0] < 0 < bar.x[-1]
+    by_state = ss.set_index("state").ratioVsMedian
+    assert list(bar.x) == pytest.approx([by_state[c[2]] * 100 for c in bar.customdata])
+    assert bar.x[-1] == pytest.approx(by_state.max() * 100) and bar.x[0] == pytest.approx(by_state.min() * 100)
+    outside = ss.dropna(subset=["ratio"]).sort_values("ratio").state.iloc[25]
+    bar = G.ratio_bars_figure(default, focus=outside).data[0]                         # a focused state is added in place
+    i = [c[2] for c in bar.customdata].index(outside)
+    assert len(bar.y) == G.TOP_STATES + 1 and bar.marker.line.width[i] == 2 and list(bar.x) == sorted(bar.x)
+
+
 def test_albers_projection(geo):
     """The projected map is centred, fits US_SIZE, keeps area ratios, and has Alaska and Hawaii bottom left."""
     lo, hi = G._bbox(geo["features"])
@@ -149,3 +163,5 @@ def test_render(kw, state):
         assert not at.get("plotly_chart") and len(at.info) == 1 and not at.selectbox
         return
     assert len(at.get("plotly_chart")) == 2 and not at.info
+    ratio = state.get("map_measure") == G.MEASURE_RATIO
+    assert any("החלק הפדרלי הגבוה ביותר" in c.value for c in at.caption) == ratio
