@@ -258,6 +258,15 @@ def state_stats(_t, f):
 
 
 @cached
+def state_by_year(_t, f):
+    """Declarations and damage (Statewide money included) per state and year, only rows that have one of them. Ignores f.years."""
+    n = apply_dims(_t["declarations"], f).groupby(["state", "year"]).size().rename("nDeclarations")
+    damage = apply_dims(_t["state_year"], f).groupby(["state", "year"]).damage.sum()
+    out = pd.concat([n, damage[damage.index.get_level_values("year") >= MONEY_FROM]], axis=1).fillna(0)
+    return out.astype({"nDeclarations": int}).reset_index()
+
+
+@cached
 def county_top_disasters(_t, f, fips, n=3):
     """The n declarations with the largest damage in one county within the filter."""
     d = _in_years(apply_dims(_t["county_disaster"], f), f)

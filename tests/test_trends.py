@@ -178,13 +178,13 @@ def test_timeline_brush_sets_year_range(monkeypatch, selection, expected):
 
 
 @pytest.mark.parametrize("kw, charts, infos", [
-    ({}, 2, 0),
-    (dict(years=(config.FIRST_YEAR, config.LAST_YEAR), include_covid=True), 2, 0),
-    (dict(groups=("Flood",)), 2, 0),
-    (dict(years=(2024, 2026)), 2, 0),        # incomplete funding: drawn lighter, no note needed
-    (dict(years=(1960, 1980)), 1, 1),        # before the money years: declarations only
-    (dict(years=(2017, 2017)), 2, 0),        # one year
-    (dict(decl_types=("FM",)), 1, 1),        # no PA money: declarations only
+    ({}, 3, 0),
+    (dict(years=(config.FIRST_YEAR, config.LAST_YEAR), include_covid=True), 3, 0),
+    (dict(groups=("Flood",)), 3, 0),
+    (dict(years=(2024, 2026)), 3, 0),        # incomplete funding: drawn lighter, no note needed
+    (dict(years=(1960, 1980)), 2, 1),        # before the money years: declarations and the playing map
+    (dict(years=(2017, 2017)), 3, 0),        # one year
+    (dict(decl_types=("FM",)), 2, 1),        # no PA money: declarations and the playing map
     (dict(groups=()), 0, 1),                 # nothing to draw
 ])
 def test_render(kw, charts, infos):
