@@ -159,7 +159,7 @@ def _cached_figure(f, _t):
 
 def history_figure(sy, state):
     """One state: its declarations every year (top) and its damage from MONEY_FROM on (bottom)."""
-    d = sy[sy.state == state].set_index("year").reindex(range(FIRST_YEAR, LAST_PLAYED + 1), fill_value=0)
+    d = sy[sy.state == state].set_index("year")[["nDeclarations", "damage"]].reindex(range(FIRST_YEAR, LAST_PLAYED + 1), fill_value=0)
     fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.12)
     fig.add_bar(x=d.index, y=d.nDeclarations, marker_color=BROWNS[3], hovertemplate=_rtl("%{x}: %{y} הכרזות") + "<extra></extra>", row=1, col=1)
     money = d[d.index >= MONEY_FROM]
