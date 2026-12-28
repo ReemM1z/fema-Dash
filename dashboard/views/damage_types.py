@@ -24,10 +24,14 @@ MIN_D = 3                    # smaller circles would be invisible
 ROW_PX = MAX_D + LABEL_PX + 2  # a label fits between two largest circles, one above the other
 KEY_PX, KEY_GAP_PX = 70, 24  # strip above the rows: the size key, then room for the top row's labels
 MARGIN_T, MARGIN_B = 10, 60
+# Zoom in, zoom out and back to the full view, always in sight. No wheel zoom: this chart fills the window, so the wheel would
+# trap the reader on the way down to the treemap.
+ZOOM_BUTTONS = {"displayModeBar": True, "modeBarButtonsToRemove": ["toImage", "zoom2d", "pan2d", "autoScale2d"]}
 
 EXPLANATION = ("כל שורה היא סוג אסון וכל עמודה היא שנה, וגודל העיגול הוא הנזק המוערך. עיגול גדול הוא קפיצה: העמודה "
                "אומרת מתי, והשורה אומרת איזה סוג אסון אחראי. **השורות ממוינות לפי גודל הנזק, מהגדול לקטן,** ו\"אחר\" תמיד "
-               "אחרון. מעבר עם העכבר על עיגול גדול מראה איזה אסון גרם לו.")
+               "אחרון. מעבר עם העכבר על עיגול גדול מראה איזה אסון גרם לו.  \n**זום:** גוררים מלבן על התרשים כדי להתקרב. "
+               "כדי להתרחק לוחצים על − שמעל התרשים, ולחיצה כפולה מחזירה מיד לתצוגה המלאה.")
 
 TREEMAP_HEIGHT, PATHBAR_PX, HEADER_PX = 620, 28, 26
 TILES_PX = TREEMAP_HEIGHT - PATHBAR_PX - HEADER_PX - 16     # height left for the rectangles; 16 = the margins
@@ -161,14 +165,14 @@ def damage_figure(df, percent=False, big=float("inf")):
     paper = ROW_PX * len(groups) + KEY_GAP_PX + KEY_PX
     fig.update_layout(base_layout(height=paper + MARGIN_T + MARGIN_B, showlegend=False,
                                   margin=dict(l=10, r=10, t=MARGIN_T, b=MARGIN_B), hovermode="closest",
-                                  uirevision="damage_types"))
+                                  uirevision="damage_types", modebar=dict(color=INK_2, activecolor=INK)))
     style_axes(fig)
     fig.update_layout(
         yaxis=dict(type="category", categoryorder="array", categoryarray=[GROUP_LABELS[g] for g in groups],
-                   range=[len(groups) - 0.5, -0.5], tickfont_color=INK, ticks="", title="סוג האסון (ממוין לפי גודל הנזק)",
+                   range=[len(groups) - 0.5, -0.5], minallowed=-0.5, maxallowed=len(groups) - 0.5, tickfont_color=INK, ticks="", title="סוג האסון (ממוין לפי גודל הנזק)",
                    domain=[0, ROW_PX * len(groups) / paper]),
         xaxis=dict(dtick=1 if len(years) <= 15 else 2, showgrid=False, title="שנת ההכרזה",
-                   range=[years[0] - 0.7, years[-1] + 0.7]),
+                   range=[years[0] - 0.7, years[-1] + 0.7], minallowed=years[0] - 0.7, maxallowed=years[-1] + 0.7),
         # the key's circles are centred in the strip below its 20px title
         yaxis2=dict(domain=[1 - KEY_PX / paper, 1 - 20 / paper], range=[-1, 1], visible=False, fixedrange=True),
         xaxis2=dict(anchor="y2", range=[0, 1], visible=False, fixedrange=True))
@@ -319,7 +323,8 @@ def render(t, f):
     if notes:
         st.caption("  \n".join(notes))
     percent = st.radio("הצגת הנזק המוערך", MODES, horizontal=True, key="damage_mode") == MODES[1]
-    st.plotly_chart(damage_figure(df, percent, big_damage(t, f)), use_container_width=True, theme=None, key="damage_chart")
+    st.plotly_chart(damage_figure(df, percent, big_damage(t, f)), use_container_width=True, theme=None, key="damage_chart",
+                    config=ZOOM_BUTTONS)
     if df[(df.year == 2001) & (df.disasterGroup == "Fire")].damage.sum() > 1e9:  # DR-1391-NY, filed as Fire
         st.caption("הנזק המוערך משריפות ב-2001 הוא כמעט כולו מתקפת 11 בספטמבר.")
     render_treemap(damage_by_group_state_year(t, f))

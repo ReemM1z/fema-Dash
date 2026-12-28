@@ -56,7 +56,7 @@ def test_defaults_and_kpis(at):
     assert at.slider(key="year_range").value == C.DEFAULT_YEARS
     assert at.toggle(key="include_covid").value is False and at.toggle(key="real_dollars").value is True
     assert at.button_group(key="decl_types").value == C.DECL_TYPES
-    assert at.button_group(key="groups").value == C.GROUP_ORDER
+    assert at.button_group(key="groups").value == C.FILTER_GROUPS
     assert at.session_state["map_state"] is None
     k = D.kpis(D.load_tables(), APP_DEFAULT)
     assert len(at.metric) == 4 and all(m.help for m in at.metric)
@@ -101,7 +101,7 @@ def test_filters_keep_canonical_order(at):
     at.button_group(key="decl_types").set_value(["FM", "DR"])
     at.button_group(key="groups").set_value(["Flood", "Fire"]).run()
     f = at.session_state["_filters"]
-    assert f.decl_types == ("DR", "FM") and f.groups == ("Fire", "Flood")
+    assert f.decl_types == ("DR", "FM") and f.groups == ("Biological", "Fire", "Flood")
 
 
 def test_empty_groups_warns_and_skips_kpis(at):
@@ -111,12 +111,19 @@ def test_empty_groups_warns_and_skips_kpis(at):
     assert len(at.warning) == 1 and not at.metric
 
 
-def test_covid_group_alone_without_covid_names_the_toggle(at):
-    at.button_group(key="groups").set_value(["Biological"]).run()
-    assert not at.exception and at.session_state["_filters"] is None and not at.metric
-    assert len(at.warning) == 1 and "כולל הכרזות קורונה" in at.warning[0].value
+def test_only_the_switch_controls_covid(at):
+    def declarations():
+        return next(m.value for m in at.metric if m.label == "הכרזות")
+    pills = at.button_group(key="groups")
+    assert not any("קורונה" in o for o in pills.options) and len(pills.options) == len(C.GROUP_ORDER) - 1
+    pills.set_value(["Flood"]).run()
+    t, flood = D.load_tables(), D.Filters(groups=("Flood",), real_dollars=True)
+    assert declarations() == f"{D.kpis(t, flood)['n_declarations']:,}"                # no COVID while the switch is off
+    assert any("שיטפון · בלי קורונה" in c.value for c in at.caption)
     at.toggle(key="include_covid").set_value(True).run()
-    assert not at.warning and len(at.metric) == 4
+    both = D.Filters(groups=("Flood", "Biological"), include_covid=True, real_dollars=True)
+    assert declarations() == f"{D.kpis(t, both)['n_declarations']:,}"
+    assert any("שיטפון · כולל קורונה" in c.value for c in at.caption)
 
 
 def test_filters_round_trip_through_the_url():
@@ -154,7 +161,7 @@ def test_reset_restores_defaults_and_clears_brushing(at):
     assert not at.exception
     assert at.session_state["_filters"] == APP_DEFAULT
     assert at.slider(key="year_range").value == C.DEFAULT_YEARS
-    assert at.button_group(key="groups").value == C.GROUP_ORDER
+    assert at.button_group(key="groups").value == C.FILTER_GROUPS
     assert at.session_state["map_state"] is None
     assert len(at.metric) == 4 and not at.warning
 

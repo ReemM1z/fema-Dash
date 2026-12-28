@@ -72,6 +72,15 @@ def test_default_figure(t):
     assert f"2017<br><b>{config.fmt_money(top)}</b>" in fig.data[0].text
 
 
+def test_zoom_stops_at_the_full_view(t):
+    """The zoom-out button leads back to the whole chart and no further."""
+    fig = D.damage_figure(frame(t))
+    (y0, y1), (x0, x1) = fig.layout.yaxis.range, fig.layout.xaxis.range
+    assert (fig.layout.yaxis.maxallowed, fig.layout.yaxis.minallowed) == (y0, y1)
+    assert (fig.layout.xaxis.minallowed, fig.layout.xaxis.maxallowed) == (x0, x1)
+    assert D.ZOOM_BUTTONS["displayModeBar"] is True and not {"zoomOut2d", "resetScale2d"} & set(D.ZOOM_BUTTONS["modeBarButtonsToRemove"])
+
+
 def test_big_circles_name_their_event_in_the_tooltip(t):
     for real in (True, False):
         f = Filters(years=(1999, 2026), include_covid=True, real_dollars=real)

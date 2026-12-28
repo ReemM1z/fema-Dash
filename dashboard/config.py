@@ -27,6 +27,8 @@ INDEX_SMOOTH = 3                  # ... and a centred rolling mean over this man
 # view 3 use this order; view 2 re-sorts its rows by the damage in the current filter.
 GROUP_ORDER = ["Hurricane/Tropical", "Biological", "Severe Storm", "Fire",
                "Flood", "Winter", "Geologic", "Other"]
+COVID_GROUP = "Biological"        # holds only COVID-19, so the COVID switch controls it and it has no filter pill
+FILTER_GROUPS = [g for g in GROUP_ORDER if g != COVID_GROUP]
 # Colours that fit the types: fire red, flood blue, winter ice blue, storm amber, geologic light green, "Other" gray.
 # Checked with the dataviz validator in the row orders of views 2 and 3: neighbours can be told apart, also under
 # colour blindness. The light ones are under 3:1 on white, so every row carries its name and its values.
@@ -243,6 +245,8 @@ RTL_CSS = f"""<style>
 /* a shadow and a margin, not padding: padding made the box scroll and cut off the x axis title */
 [data-testid="stElementContainer"]:has([data-testid="stPlotlyChart"]) {{overflow: visible; margin-top: 28px;}}
 :is([data-testid="stPlotlyChart"], .stPlotlyChart) .modebar-container {{top: -28px !important;}}
+/* newer Streamlit clips the chart's own box, which hid the toolbar in that strip */
+:is([data-testid="stPlotlyChart"], .stPlotlyChart) .js-plotly-plot {{overflow: visible !important;}}
 /* newer Streamlit left-aligns lists and shrinks radios, buttons and page links to their content, on the left */
 [data-testid="stMarkdownContainer"] :is(ul, ol, li) {{text-align: right;}}
 [data-testid="stMarkdownContainer"] :is(ul, ol) {{padding-left: 0; padding-right: 1.2rem;}}

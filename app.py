@@ -13,11 +13,11 @@ from dashboard.data import Filters, kpis, load_tables
 
 # Session-state contract shared with the views: the sidebar filters and the map focus.
 DEFAULTS = {"year_range": C.DEFAULT_YEARS, "include_covid": False, "real_dollars": True, "decl_types": C.DECL_TYPES,
-            "groups": C.GROUP_ORDER, "map_state": None, "all_years": False, "season_type": None, "season_name": None}
+            "groups": C.FILTER_GROUPS, "map_state": None, "all_years": False, "season_type": None, "season_name": None}
 # Widgets that live on one page only: Streamlit drops their state when another page opens, unless it is set again.
 PAGE_WIDGETS = ["map_state", "all_years", "season_type", "timeline_mode", "damage_mode", "map_measure"]
 NAV_KEY, NAV_TARGET = C.NAV_KEY, "page_nav_target"   # the page pills at the top, and the page a click asked for
-ORDERED = {"decl_types": C.DECL_TYPES, "groups": C.GROUP_ORDER}   # type filters kept in this order, whatever the click order
+ORDERED = {"decl_types": C.DECL_TYPES, "groups": C.FILTER_GROUPS}   # type filters kept in this order, whatever the click order
 
 # The menu pages after the opening page: view module (also the URL), menu title, the question it answers.
 PAGES = [("trends", "מגמות לאורך זמן", "האם הנזק המוערך עלה עם ההכרזות?"),
@@ -83,7 +83,7 @@ def params_to_state(p):
         out["include_covid"] = True
     if p.get("nominal") == "1":
         out["real_dollars"] = False
-    for key, valid in (("decl_types", C.DECL_TYPES), ("groups", C.GROUP_ORDER)):
+    for key, valid in (("decl_types", C.DECL_TYPES), ("groups", C.FILTER_GROUPS)):
         if key in p:
             out[key] = [v for v in valid if v in p[key].split(",")]
     return out
@@ -143,10 +143,10 @@ def sidebar_filters():
             help="לחיצה מסירה או מחזירה סוג. DR: אסון גדול, פותח את כל תוכניות הסיוע. EM: חירום, סיוע מוגבל (בעיקר פינוי פסולת ופעולות חירום). "
                  "FM: סיוע בכיבוי שריפה, בלי כסף PA, ולכן אינו משנה את גרפי הכסף.")
         groups = st.pills(
-            "סוג אסון", C.GROUP_ORDER, selection_mode="multi", key="groups", format_func=C.GROUP_LABELS.get,
+            "סוג אסון", C.FILTER_GROUPS, selection_mode="multi", key="groups", format_func=C.GROUP_LABELS.get,
             on_change=_keep_order, args=("groups",),
-            help="לחיצה מסירה או מחזירה סוג. סוגי האירוע של FEMA (incidentType) מקובצים לשמונה קבוצות. 'ביולוגי' הוא הקורונה בלבד, "
-                 "ולכן הוא ריק כשהקורונה מוסתרת.")
+            help="לחיצה מסירה או מחזירה סוג. סוגי האירוע של FEMA (incidentType) מקובצים לקבוצות. את הקורונה מציגים או מסתירים "
+                 "במתג 'כולל הכרזות קורונה'.")
         st.button("איפוס מסננים", key="reset_filters", on_click=reset_filters, use_container_width=True,
                   help="חזרה לברירות המחדל (1999–2023, דולרים מתואמים, בלי קורונה, כל הסוגים) ואיפוס המדינה שנבחרה במפה.")
         with st.expander("על הנתונים"):
@@ -157,13 +157,9 @@ def sidebar_filters():
     if not types or not groups:
         st.warning("בחרו בסרגל הצד לפחות סוג הכרזה אחד וסוג אסון אחד כדי להציג את הגרפים.")
         return None
-    if set(groups) == {"Biological"} and not covid:
-        st.warning("סוג האסון 'ביולוגי' הוא הקורונה בלבד, והיא מוסתרת. הדליקו בסרגל הצד את המתג 'כולל הכרזות קורונה', "
-                   "או בחרו סוג אסון נוסף.")
-        return None
     return Filters(years=tuple(years), include_covid=covid, real_dollars=real,  # canonical order whatever the click order
                    decl_types=tuple(d for d in C.DECL_TYPES if d in types),
-                   groups=tuple(g for g in C.GROUP_ORDER if g in groups))
+                   groups=tuple(g for g in C.GROUP_ORDER if g in groups or g == C.COVID_GROUP))   # include_covid decides on it
 
 
 def _selection_text(f):
@@ -172,7 +168,7 @@ def _selection_text(f):
     return "הבחירה: " + " · ".join([
         f"{y0}–{y1}" if y0 < y1 else str(y0),
         "כל סוגי ההכרזות" if len(f.decl_types) == len(C.DECL_TYPES) else "הכרזות " + ", ".join(f.decl_types),
-        "כל סוגי האסון" if len(f.groups) == len(C.GROUP_ORDER) else ", ".join(C.GROUP_LABELS[g] for g in f.groups),
+        "כל סוגי האסון" if len(f.groups) == len(C.GROUP_ORDER) else ", ".join(C.GROUP_LABELS[g] for g in f.groups if g != C.COVID_GROUP),
         "כולל קורונה" if f.include_covid else "בלי קורונה",
         f"דולרים של {C.CPI_BASE_YEAR}" if f.real_dollars else "דולרים נומינליים"])
 
