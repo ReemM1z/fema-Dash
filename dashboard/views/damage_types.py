@@ -8,9 +8,9 @@ import numpy as np
 import plotly.graph_objects as go
 import streamlit as st
 
-from dashboard.config import (AXIS, FUNDING_INCOMPLETE_FROM, GROUP_COLORS, GROUP_LABELS, GROUP_ORDER, INK,
+from dashboard.config import (AXIS, EVENTS, FUNDING_INCOMPLETE_FROM, GROUP_COLORS, GROUP_LABELS, GROUP_ORDER, INK,
                               INK_2, MONEY_FROM, PARTIAL_YEAR, SURFACE, base_layout, finding, fmt_money, style_axes)
-from dashboard.data import damage_by_year_group
+from dashboard.data import big_damage, damage_by_year_group
 
 MODES = ["סכום ($)", "אחוז מהנזק השנתי המוערך"]
 INCOMPLETE_OPACITY = 0.4   # years from FUNDING_INCOMPLETE_FROM on: their color at this opacity over white
@@ -24,7 +24,26 @@ KEY_PX, KEY_GAP_PX = 70, 24  # strip above the rows: the size key, then room for
 MARGIN_T, MARGIN_B = 10, 60
 
 EXPLANATION = ("כל שורה היא סוג אסון וכל עמודה היא שנה, וגודל העיגול הוא הנזק המוערך. עיגול גדול הוא קפיצה: העמודה "
-               "אומרת מתי, והשורה אומרת איזה סוג אסון אחראי. השורות מסודרות מהנזק הגדול לקטן, ו\"אחר\" תמיד אחרון.")
+               "אומרת מתי, והשורה אומרת איזה סוג אסון אחראי. **השורות ממוינות לפי גודל הנזק, מהגדול לקטן,** ו\"אחר\" תמיד "
+               "אחרון. מעבר עם העכבר על עיגול גדול מראה איזה אסון גרם לו.")
+
+
+def rtl(text):
+    """RTL embedding (RLE..PDF): keeps a line that mixes Hebrew with numbers or % in reading order."""
+    return f"\u202b{text}\u202c"
+
+
+def event_of(year, group, damage, big):
+    """The event behind a circle, or None: only circles from big (the size of Fire 2001) up are explained."""
+    return EVENTS.get((year, group)) if damage >= big else None
+
+
+def event_lines(event):
+    """The event as extra tooltip lines."""
+    if event is None:
+        return ""
+    where = "<br>" + rtl(f"{event.share} מהנזק: {event.where}") if event.where else ""
+    return "<br><br><b>" + rtl(f"מה קרה: {event.what}") + "</b>" + where
 
 
 def pct(x):
@@ -79,9 +98,10 @@ def rows_by_damage(df):
     return sorted((g for g in GROUP_ORDER if g in total.index), key=lambda g: (g == "Other", -total[g]))
 
 
-def damage_figure(df, percent=False):
+def damage_figure(df, percent=False, big=float("inf")):
     """Year x disaster-group matrix (rows_by_damage top-down); circle size = damage, or with percent=True the group's
-    share of its year, with a size key above. Years from FUNDING_INCOMPLETE_FROM on are tinted; peak_cells get direct labels."""
+    share of its year, with a size key above. Years from FUNDING_INCOMPLETE_FROM on are tinted; peak_cells get direct labels.
+    Circles with damage >= big name the event that caused them, in the tooltip."""
     df = with_shares(df)
     years = sorted(df.year.unique())
     groups = rows_by_damage(df)
@@ -90,6 +110,8 @@ def damage_figure(df, percent=False):
     df = df.assign(damage_txt=df.damage.map(fmt_money),
                    share_txt=df.share.map(pct), total_txt=df.total.map(fmt_money),
                    note=np.where(note != "", "<br>" + note, ""), label="")
+    events = [event_of(r.year, r.disasterGroup, r.damage, big) for r in df.itertuples()]
+    df["event"] = [event_lines(e) for e in events]
     if not percent:
         peaks = peak_cells(df)
         df.loc[peaks, "label"] = [f"{r.year}<br><b>{r.damage_txt}</b>" for r in df.loc[peaks].itertuples()]
@@ -103,10 +125,10 @@ def damage_figure(df, percent=False):
                         color=np.where(d.year >= FUNDING_INCOMPLETE_FROM, tint(GROUP_COLORS[g]), GROUP_COLORS[g]),
                         line=dict(color=SURFACE, width=1)),
             text=d.label, textposition="top center", textfont=dict(size=14, color=INK), cliponaxis=False,
-            customdata=d[["damage_txt", "share_txt", "total_txt", "note"]].to_numpy(),
+            customdata=d[["damage_txt", "share_txt", "total_txt", "note", "event"]].to_numpy(),
             hovertemplate=("%{x} · " + GROUP_LABELS[g] + "<br><b>%{customdata[0]}</b> נזק מוערך"
                            "<br>חלק מהנזק השנתי המוערך: %{customdata[1]}<br>%{customdata[2]} נזק מוערך כולל בשנה"
-                           "%{customdata[3]}<extra></extra>"),
+                           "%{customdata[3]}%{customdata[4]}<extra></extra>"),
             hoverlabel=dict(align="right"))
     values, texts = size_key(top, percent)
     fig.add_scatter(
@@ -130,7 +152,7 @@ def damage_figure(df, percent=False):
     style_axes(fig)
     fig.update_layout(
         yaxis=dict(type="category", categoryorder="array", categoryarray=[GROUP_LABELS[g] for g in groups],
-                   range=[len(groups) - 0.5, -0.5], tickfont_color=INK, ticks="", title="סוג האסון",
+                   range=[len(groups) - 0.5, -0.5], tickfont_color=INK, ticks="", title="סוג האסון (ממוין לפי גודל הנזק)",
                    domain=[0, ROW_PX * len(groups) / paper]),
         xaxis=dict(dtick=1 if len(years) <= 15 else 2, showgrid=False, title="שנת ההכרזה",
                    range=[years[0] - 0.7, years[-1] + 0.7]),
@@ -157,6 +179,6 @@ def render(t, f):
     if notes:
         st.caption("  \n".join(notes))
     percent = st.radio("הצגת הנזק המוערך", MODES, horizontal=True, key="damage_mode") == MODES[1]
-    st.plotly_chart(damage_figure(df, percent), use_container_width=True, theme=None, key="damage_chart")
+    st.plotly_chart(damage_figure(df, percent, big_damage(t, f)), use_container_width=True, theme=None, key="damage_chart")
     if df[(df.year == 2001) & (df.disasterGroup == "Fire")].damage.sum() > 1e9:  # DR-1391-NY, filed as Fire
         st.caption("הנזק המוערך משריפות ב-2001 הוא כמעט כולו מתקפת 11 בספטמבר.")

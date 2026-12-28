@@ -18,6 +18,7 @@ from dashboard.config import (DIVERGING_RED_BLUE, FUNDING_INCOMPLETE_FROM, INK, 
 MEASURE_FEDERAL, MEASURE_RATIO = "מימון פדרלי ($)", "החלק הפדרלי מול החציון"
 RATIO_LIMIT = 0.2        # symmetric colour domain around the median state (+-20 points)
 TOP_STATES = 15
+ABOVE_MEDIAN = 8          # of the TOP_STATES bars in the ratio view: the highest 8, and the lowest 7
 CHART_HEIGHT = 440
 # WebGL (tile map) traces: SVG geo traces re-project all ~3,200 polygons on every wheel or drag step (~0.4 s).
 # Plotly 7 dropped the *mapbox names; older Streamlit front ends only know those.
@@ -55,7 +56,8 @@ HOVER = "<b>%{customdata[1]}</b><br>" + "<br>".join(f"\u202b{s}\u202c" for s in 
 INTRO = ("**מעט מדינות מקבלות את רוב הכסף.** פוארטו ריקו, לואיזיאנה וניו יורק קיבלו יחד חצי מהמימון הפדרלי מאז 1999.")
 EXPLAIN_MAP = "**צבע כהה יותר הוא יותר כסף.** לחיצה על מדינה במפה או על עמודה ממקדת את המפה בה."
 EXPLAIN_OFF_MAP = "**פוארטו ריקו ואיי הבתולה לא מופיעות במפה,** אבל הן נמצאות בדירוג שלצדה."
-EXPLAIN_RATIO = ("**אפשר לצבוע גם לפי החלק הפדרלי מהנזק המוערך:** כחול מעל המדינה החציונית, אדום מתחתיה.")
+EXPLAIN_RATIO = ("**אפשר להציג גם את החלק הפדרלי מהנזק המוערך:** כחול מעל המדינה החציונית, אדום מתחתיה. הבחירה משנה גם את "
+                 "המפה וגם את הדירוג.")
 
 
 # ---------- formatting ----------
@@ -190,6 +192,44 @@ def _blues(values):
     return sample_colorscale(SEQUENTIAL_BLUE, list(0.15 + 0.85 * (v - v.min()) / span) if span else [1.0] * len(v))
 
 
+def ratio_bars_figure(ss, n=TOP_STATES, focus=None):
+    """The bars of the ratio view: the states with the highest and the lowest federal share, as the distance from the median
+    state, in the map's colours. States without a valid share (little damage) are left out. A focused state is outlined,
+    and added in its place when it is not among the n. customdata[2] is the state code, as in state_bars_figure."""
+    ss, median = with_ratio(ss)
+    ranked = ss.dropna(subset=["ratio"]).sort_values("ratio", ascending=False, ignore_index=True)
+    ranked["rank"] = ranked.index + 1
+    ends = pd.concat([ranked.head(ABOVE_MEDIAN), ranked.tail(n - ABOVE_MEDIAN)]) if len(ranked) > n else ranked
+    top = ranked[ranked["rank"].isin(ends["rank"]) | (ranked.state == focus)].iloc[::-1]    # largest on top
+    focused = (top.state == focus).to_numpy()
+    any_focus = focused.any()
+    from plotly.colors import sample_colorscale
+    at = ((top.ratioVsMedian.clip(-RATIO_LIMIT, RATIO_LIMIT) + RATIO_LIMIT) / (2 * RATIO_LIMIT)).tolist()
+    fig = go.Figure(go.Bar(
+        x=top.ratioVsMedian * 100, y=[_state_label(s) for s in top.state], orientation="h",
+        text=[_pts(v) for v in top.ratioVsMedian], textposition="outside", cliponaxis=False, constraintext="none",
+        textfont=dict(color=INK, size=14),
+        marker=dict(color=sample_colorscale(DIVERGING_RED_BLUE, at) if at else [], cornerradius=4,
+                    opacity=np.where(focused | (not any_focus), 1, 0.3), line=dict(color=INK, width=np.where(focused, 2, 0))),
+        selected=dict(marker=dict(opacity=1)), unselected=dict(marker=dict(opacity=1)),
+        customdata=np.column_stack([[_money(v) for v in top.damage], [_pct(v) for v in top.ratio], top.state,
+                                    [_money(v) for v in top.federal], top["rank"].astype(str)]),
+        hovertemplate="<b>%{y}</b><br>" + "<br>".join(_rtl(s) for s in [
+            "החלק הפדרלי: %{customdata[1]}", f"המדינה החציונית: {_pct(median)}", "מימון פדרלי: %{customdata[3]}",
+            "נזק מוערך: %{customdata[0]}", f"מקום %{{customdata[4]}} מתוך {len(ranked)}"]) + "<extra></extra>"))
+    fig.add_vline(x=0, line=dict(color=INK_2, width=1.5))
+    fig.update_layout(**base_layout(height=CHART_HEIGHT, margin=dict(l=10, r=10, t=10, b=45), bargap=0.4,
+                                    showlegend=False), hoverlabel_align="right")
+    style_axes(fig)
+    reach = max(top.ratioVsMedian.abs().max() * 100 if len(top) else 0, 1) * 1.45    # symmetric: the median in the middle
+    fig.update_xaxes(showticklabels=False, showgrid=False, range=[-reach, reach])
+    # the axis title as a note on the right edge: centred under these short bars it would run off the chart
+    fig.add_annotation(text=_rtl(f"נקודות אחוז מהחציון ({_pct(median)})"), x=1, xref="paper", xanchor="right", y=0,
+                       yref="paper", yanchor="top", yshift=-10, showarrow=False, font=dict(size=15, color=INK))
+    fig.update_yaxes(showgrid=False, ticks="", tickfont=dict(color=INK, size=14), title_text="מדינה או טריטוריה")
+    return fig
+
+
 def state_bars_figure(ss, n=TOP_STATES, focus=None):
     """Ranked horizontal bars: the n states with the most federal money (Statewide money included). A focused state
     is outlined and the rest fade; one outside the top n is added as the bottom row, with its rank.
@@ -266,7 +306,7 @@ def render(t: dict, f: D.Filters) -> None:
     for line in (EXPLAIN_MAP, EXPLAIN_OFF_MAP, EXPLAIN_RATIO):
         st.markdown(line)
     c_state, c_measure = st.columns([2, 3], gap="medium")
-    measure = c_measure.radio("צביעת המפה", [MEASURE_FEDERAL, MEASURE_RATIO], horizontal=True, key="map_measure")
+    measure = c_measure.radio("מה להציג", [MEASURE_FEDERAL, MEASURE_RATIO], horizontal=True, key="map_measure")
     state = c_state.selectbox("מיקוד במדינה", [s for s in STATE_NAMES if s not in OFF_MAP], index=None, key="map_state",
                               format_func=_state_label, placeholder="כל ארה״ב")
     click = st.session_state.get("geo_click", 0)
@@ -281,6 +321,8 @@ def render(t: dict, f: D.Filters) -> None:
         st.plotly_chart(fig, use_container_width=True, theme=None, config={"scrollZoom": True}, key=map_key,
                         on_select=partial(_focus_from_click, map_key, 0), selection_mode="points")
     with bar_col:
-        st.plotly_chart(state_bars_figure(ss, focus=state), use_container_width=True, theme=None, key=bars_key,
+        ratio = measure == MEASURE_RATIO                         # the bars show the measure that colours the map
+        st.plotly_chart((ratio_bars_figure if ratio else state_bars_figure)(ss, focus=state), use_container_width=True, theme=None, key=bars_key,
                         on_select=partial(_focus_from_click, bars_key, 2), selection_mode="points")
-        st.caption(f"{TOP_STATES} המדינות עם המימון הגבוה ביותר.")
+        st.caption(f"{ABOVE_MEDIAN} המדינות והטריטוריות עם החלק הפדרלי הגבוה ביותר, ו-{TOP_STATES - ABOVE_MEDIAN} עם הנמוך ביותר."
+                   if ratio else f"{TOP_STATES} המדינות עם המימון הגבוה ביותר.")

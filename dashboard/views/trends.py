@@ -1,8 +1,9 @@
 """View 1 - trends over time (T1, T3).
 
-Chart A = alternative 1A: three timelines with the selected years shaded: declarations by type for every
-year 1953-2026, then damage and federal funding in $ and federal share on a shared axis from MONEY_FROM, where the
-money data starts. A switch replaces it with an indexed line
+Chart A = alternative 1A: three timelines that zoom in on the selected years: declarations by type (a switch shows every
+year 1953-2026), then damage and federal funding in $ and federal share on a shared axis from MONEY_FROM, where the
+money data starts. Dotted lines join the extreme years (KEY_YEARS) across the panels, and cards under them say what
+happened. A switch replaces it with an indexed line
 chart (declarations, damage and federal funding on one log axis, mean of INDEX_BASE_YEARS = 100), so the three
 trends can be compared on one scale. A horizontal box brush on either sets the global year range. Chart B = the
 linked scatter from 1B: damage per year (log) against federal share, years inside the selected range coloured by
@@ -17,12 +18,12 @@ import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
 
-from dashboard.config import (AXIS, CONTEXT_COLOR, DECL_COLORS, DECL_LABELS, DECL_TYPES,
-                              FIRST_YEAR, FUNDING_INCOMPLETE_FROM, INDEX_BASE_YEARS, INDEX_SMOOTH,
+from dashboard.config import (AXIS, EVENTS, CONTEXT_COLOR, DECL_COLORS, DECL_LABELS, DECL_TYPES,
+                              FIRST_YEAR, FUNDING_INCOMPLETE_FROM, GROUP_LABELS, INDEX_BASE_YEARS, INDEX_SMOOTH,
                               INK, INK_2, LAST_YEAR,
                               MONEY_FROM, PARTIAL_YEAR, SELECTION_FILL, SEQUENTIAL_BLUE, SURFACE, TREND_DAMAGE, TREND_FEDERAL, base_layout,
                               fmt_money, style_axes)
-from dashboard.data import Filters, yearly_declarations, yearly_money
+from dashboard.data import Filters, yearly_declarations, yearly_leaders, yearly_money
 from dashboard import config as C
 
 
@@ -43,11 +44,29 @@ INTRO = ("**לא בהכרח.** מספר ההכרזות עלה מ-14 בשנה ב�
          "הנזק המוערך, שיש עליו נתונים רק מ-1999, המשיך לגדול.")
 DATA_NOTE = (f"נתוני הכסף: 1999–2023, בלי קורונה, בדולרים של {C.CPI_BASE_YEAR}. "
              "המספרים בטקסט לא משתנים עם המסננים.")
+DECL_NOTE_ZOOM = ("**עד 1999 מספר ההכרזות זינק,** מ-14 בשנה בשנות ה-50 ל-124. כדי לראות את הזינוק, הפעילו את המתג "
+                  "\"כל השנים\".")
 DECL_NOTE = ("**בשנות ה-50 היה רק סוג אחד של הכרזה, אסון גדול.** אחר כך נוספו חירום וסיוע בכיבוי שריפה, והם כשני שליש "
              "מהעלייה. גם מספר ההכרזות על אסון גדול עלה, מ-14 ל-53 בשנה.")
 MONEY_WARNING = ("**יותר הכרזות זה לא בהכרח יותר כסף.** הכרזות כיבוי שריפה, שהן לבדן כחצי מהעלייה, לא כוללות כסף "
                  "לשיקום תשתיות. ולגבי השנים שלפני 1999 אין נתוני כסף, כך שלא ידוע אם האסונות נעשו יקרים יותר.")
-MONEY_NOTE = "**גם החלק שהממשל משלם עלה:** מ-73% בשנים 1999–2007 ל-84%–89% בשנים 2020–2023."
+MONEY_NOTE = ("**גם החלק שהממשל משלם עלה:** מ-73% בשנים 1999–2007 ל-84%–89% בשנים 2020–2023. "
+              "מעבר עם העכבר על שנה בגרף 2 מראה מה קרה בה, ומה סוג האסון וסוג ההכרזה.")
+# The extreme years: the three damage peaks, and 2011, the peak in declarations. Fixed numbers for the default filters;
+# tests/test_findings.py recomputes them. "\\$" because Streamlit markdown reads $...$ as LaTeX.
+AVERAGE_DECL = 121
+KEY_NOTE = (f"**הכרזות סופרות אירועים, לא את הגודל שלהם.** בממוצע היו {AVERAGE_DECL} הכרזות בשנה (1999–2023), והנזק נקבע לפי כמה "
+            "אסונות ענק. הקווים המנוקדים מחברים את אותן שנים בכל הגרפים.")
+KEY_YEARS = {
+    2005: ("קתרינה", "155 הכרזות  \n\\$47.9B נזק מוערך", "41 מההכרזות הן על קליטת מפונים של הוריקן קתרינה, ולכן גם מספר ההכרזות עלה. "
+           "86% מנזקי ההוריקנים היו בלואיזיאנה ובמיסיסיפי."),
+    2011: ("המקרה ההפוך", "242 הכרזות  \n\\$8.1B נזק מוערך", "שיא בהכרזות בלי קפיצה בנזק: 114 מהן הן סיוע בכיבוי שריפה, שלא "
+           "כולל כסף לשיקום תשתיות."),
+    2012: ("סנדי", "112 הכרזות  \n\\$30.5B נזק מוערך", "פחות הכרזות מהממוצע, אבל הוריקן סנדי פגע באזור צפוף: 96% מנזקי "
+           "ההוריקנים היו בניו יורק ובניו ג׳רזי."),
+    2017: ("מריה ואירמה", "137 הכרזות  \n\\$114.0B נזק מוערך", "מספר הכרזות קרוב לממוצע, אבל 8 מהן, על ההוריקנים בפוארטו ריקו ובאיי הבתולה, "
+           "אחראיות ל-89% מהנזק של כל השנה."),
+}
 MODES = ["ערכים בפועל", "מדד (השוואת מגמות)"]
 LABEL_GAP_LOG = 0.07   # min vertical gap between the index chart's end labels, in log10 units (~18 px)
 INDEX_SERIES = [("total", "הכרזות", DECL_COLORS["DR"], "dot"), ("damage", DAMAGE_LABEL, TREND_DAMAGE, "solid"),
@@ -81,9 +100,31 @@ def _money_tick(v):
     return f"${v:g}"
 
 
-def timeline_figure(decl, money, years, unit=""):
-    """Alternative 1A. decl = yearly_declarations (every year), money = yearly_money, years = selected (first, last);
-    unit = money unit for the middle panel's title ("" = none)."""
+def _year_ticks(lo, hi):
+    """Whole years on round steps, about 5-13 of them, whatever the zoom."""
+    step = next((s for s in (1, 2, 5) if hi - lo <= 13 * s), 10)
+    return [y for y in range(lo, hi + 1) if y % step == 0]
+
+
+def leader_lines(year, leader):
+    """What drove one year's damage, as hover lines: the event (for the years in EVENTS), the disaster type and the
+    declaration type with the most damage. leader = a row of yearly_leaders."""
+    event = EVENTS.get((year, leader.group))
+    lines = [f"<b>{_rtl(f'מה קרה: {event.what}')}</b>"] if event else []
+    return "<br>".join(lines + [
+        _rtl(f"סוג האסון המרכזי: {GROUP_LABELS[leader.group]}, {leader.groupShare:.0%} מהנזק"),
+        _rtl(f"סוג ההכרזה: {DECL_LABELS[leader.declType]}, {leader.declShare:.0%} מהנזק")])
+
+
+def timeline_figure(decl, money, years, unit="", leaders=None, all_years=False):
+    """Alternative 1A. decl = yearly_declarations (every year), money = yearly_money, years = selected (first, last): the
+    panels show only them (the money from MONEY_FROM on). all_years = the first panel shows every year.
+    unit = money unit for the middle panel's title ("" = none); leaders = yearly_leaders, for the middle panel's hover."""
+    first, last = (FIRST_YEAR, LAST_YEAR) if all_years else years
+    money_first, money_last = max(years[0], MONEY_FROM), max(years[1], MONEY_FROM)
+    in_range = decl[decl.year.between(*years)]
+    full = in_range[in_range.year < PARTIAL_YEAR]
+    decl, money = decl[decl.year.between(first, last)], money[money.year.between(*years)]
     fig = make_subplots(rows=3, cols=1, vertical_spacing=0.14, row_heights=[0.36, 0.38, 0.26],
                         subplot_titles=[_rtl("1. מספר הכרזות האסון בשנה, לפי סוג ההכרזה"),
                                         _rtl("2. עלות השיקום (נזק מוערך) והמימון הפדרלי בשנה"
@@ -101,13 +142,24 @@ def timeline_figure(decl, money, years, unit=""):
     fig.add_scatter(x=decl.year, y=decl.total, mode="markers", marker=dict(opacity=0, color=SURFACE), row=1, col=1,
                     customdata=np.where(decl.year == PARTIAL_YEAR, " · שנה חלקית", ""), showlegend=False,
                     hovertemplate="%{y:,}  סה״כ הכרזות%{customdata}<extra></extra>")  # invisible: total in the hover
+    if len(full) > 2:   # a shape and an empty legend key: a real trace would add its own points to the box brush
+        average = dict(color=INK, width=1.5, dash="dash")
+        fig.add_shape(type="line", x0=years[0] - 0.5, x1=full.year.max() + 0.5, y0=full.total.mean(), y1=full.total.mean(),
+                      line=average, row=1, col=1)
+        fig.add_scatter(x=[None], y=[None], mode="lines", line=average, hoverinfo="skip", row=1, col=1,
+                        name=_rtl(f"ממוצע {years[0]}–{full.year.max()}: {full.total.mean():.0f}"))
 
     m = money
     late = np.where(m.incomplete, " · מימון חלקי", "")
+    if leaders is not None and len(leaders):   # an invisible trace that only adds its lines to the hover
+        top = m[m.year.isin(leaders.index)]
+        fig.add_scatter(x=top.year, y=top.damage / 1e9, mode="markers", marker=dict(opacity=0, color=SURFACE), showlegend=False,
+                        row=2, col=1, customdata=[leader_lines(y, leaders.loc[y]) for y in top.year],
+                        hovertemplate="%{customdata}<extra></extra>")
     # federal first: the unified hover lists traces in reverse (legend order follows the bar stack), so damage leads
     for col, label, color in (("federal", FEDERAL_LABEL, TREND_FEDERAL), ("damage", DAMAGE_LABEL, TREND_DAMAGE)):
         fill = dict(fill="tozeroy", fillcolor=_rgba(color, 0.12)) if col == "damage" else {}
-        fig.add_scatter(x=m.year, y=m[col] / 1e9, mode="lines", line=dict(color=color, width=2), showlegend=False,
+        fig.add_scatter(x=m.year, y=m[col] / 1e9, mode="lines" if len(m) > 2 else "lines+markers", line=dict(color=color, width=2), showlegend=False,
                         row=2, col=1, customdata=[f"{fmt_money(v)}  {label}{n}" for v, n in zip(m[col], late)],
                         hovertemplate="%{customdata}<extra></extra>", **fill)
     fig.add_scatter(x=m.year, y=m.federalShare, mode="lines+markers", showlegend=False, row=3, col=1,
@@ -119,36 +171,41 @@ def timeline_figure(decl, money, years, unit=""):
                   annotation=dict(text="חלוקת עלויות סטנדרטית 75%", font=NOTE_FONT, x=0.3, xanchor="center"),
                   annotation_position="top left")   # x=0.3 of the panel: the gap between the 2001 and 2012 peaks
 
-    fig.add_vrect(x0=years[0] - 0.5, x1=years[1] + 0.5, row="all", col=1, fillcolor=SELECTION_FILL, line_width=0,
-                  layer="below")
-    for r in (2, 3):  # incomplete funding: a white veil lightens 2024+ while the hover still reads the values
-        fig.add_vrect(x0=FUNDING_INCOMPLETE_FROM - 0.5, x1=LAST_YEAR + 0.5, row=r, col=1, line_width=0,
-                      fillcolor=_rgba(SURFACE, 0.6), layer="above")
-    fig.add_annotation(x=LAST_YEAR + 0.5, y=1, xref="x2", yref="y2 domain", xanchor="right", yanchor="top",
-                       text="מימון חלקי", showarrow=False, font=NOTE_FONT)
+    for y in KEY_YEARS:   # the same years on every panel, so that a jump can be compared across them
+        for r, shown in ((1, first <= y <= last), (2, y in m.year.values), (3, y in m.year.values)):
+            if shown:
+                fig.add_vline(x=y, row=r, col=1, line=dict(color=INK_2, width=1, dash="dot"), layer="below")
+    if money_last >= FUNDING_INCOMPLETE_FROM:
+        for r in (2, 3):  # incomplete funding: a white veil lightens 2024+ while the hover still reads the values
+            fig.add_vrect(x0=max(FUNDING_INCOMPLETE_FROM, money_first) - 0.5, x1=money_last + 0.5, row=r, col=1, line_width=0,
+                          fillcolor=_rgba(SURFACE, 0.6), layer="above")
+        fig.add_annotation(x=money_last + 0.5, y=1, xref="x2", yref="y2 domain", xanchor="right", yanchor="top",
+                           text="מימון חלקי", showarrow=False, font=NOTE_FONT)
     if m.damage.max() > 0:  # direct labels at the peak: at the line ends (2026) both series sit near 0 and collide
         p = m.loc[m.damage.idxmax()]
-        early = p.year < (MONEY_FROM + LAST_YEAR) / 2   # labels open towards the middle, so they stay inside the panel
-        for v, label, side in ((p.damage, DAMAGE_LABEL, "bottom"), (p.federal, FEDERAL_LABEL, "top")):
+        early = p.year < (money_first + money_last) / 2   # labels open towards the middle, so they stay inside the panel
+        for v, label, side in ((p.damage, DAMAGE_LABEL, "middle"), (p.federal, FEDERAL_LABEL, "top")):
             fig.add_annotation(x=p.year, y=v / 1e9, xref="x2", yref="y2", yanchor=side,
                                xanchor="left" if early else "right", xshift=20 if early else -20,
-                               text=f"{fmt_money(v)}  {label}", showarrow=False, font=NOTE_FONT)
+                               text=f"{fmt_money(v)}  {label}", showarrow=False, font=NOTE_FONT,
+                               bgcolor=_rgba(SURFACE, 0.85), borderpad=0)
     else:
-        fig.add_annotation(x=(MONEY_FROM + LAST_YEAR) / 2, y=0.5, xref="x2", yref="y2 domain", showarrow=False,
+        fig.add_annotation(x=(money_first + money_last) / 2, y=0.5, xref="x2", yref="y2 domain", showarrow=False,
                            text="אין נתוני מימון לסינון הנוכחי", font=NOTE_FONT)
 
-    peak = max(m.damage.max(), m.federal.max(), 0) / 1e9
-    fig.update_xaxes(range=[FIRST_YEAR - 0.5, LAST_YEAR + 0.5], dtick=10, showspikes=True, spikemode="across",
+    peak = max(m.damage.max(), m.federal.max(), 0) / 1e9 if len(m) else 0
+    fig.update_xaxes(range=[first - 0.5, last + 0.5], tickvals=_year_ticks(first, last), showspikes=True, spikemode="across",
                      spikethickness=1, spikedash="solid", spikecolor=AXIS)
     for r in (2, 3):   # money rows: no empty decades before the data starts
-        fig.update_xaxes(range=[MONEY_FROM - 0.5, LAST_YEAR + 0.5], dtick=None, matches="x3", showticklabels=r == 3,
-                         tickvals=list(range(2000, LAST_YEAR + 1, 2)), row=r, col=1)
+        fig.update_xaxes(range=[money_first - 0.5, money_last + 0.5], matches="x3", showticklabels=r == 3,
+                         tickvals=_year_ticks(money_first, money_last), row=r, col=1)
     fig.update_xaxes(title_text="שנת ההכרזה")
     fig.update_yaxes(title_text="מספר ההכרזות", row=1, col=1)
-    fig.update_yaxes(range=[0, peak * 1.2 or 1], tickprefix="$", ticksuffix="B", title_text="מיליארדי דולרים", row=2, col=1)
+    fig.update_yaxes(range=[0, peak * 1.25 or 1], tickprefix="$", ticksuffix="B", title_text="מיליארדי דולרים", row=2, col=1)
     fig.update_yaxes(range=_share_range(m.federalShare), tickformat=".0%", title_text="החלק הפדרלי", row=3, col=1)
     fig.update_layout(base_layout(height=660, barmode="stack", bargap=0.15, hovermode="x unified", dragmode="select",
-                                  selectdirection="h", margin=dict(l=10, r=10, t=40, b=10)))
+                                  selectdirection="h", margin=dict(l=85, r=10, t=40, b=10)))
+    fig.update_yaxes(automargin=False)   # one left margin for the separate charts: a year sits at the same x in all of them
     return style_axes(fig)
 
 
@@ -279,6 +336,9 @@ def panel_figure(fig, rows, height):
         axis.domain = [max(scale(axis.domain[0]), 0), min(scale(axis.domain[1]), 1)]
     out.update_layout(xaxis2_showticklabels=True)   # panel 2 gets its own year labels, not only panel 3
     out.update_layout(height=height, margin_b=70)   # room for the axis title
+    if 1 in rows:   # the legend gets a line of its own under the title
+        out.update_layout(margin_t=70)
+        out.layout.annotations[0].yshift = 28
     return out
 
 
@@ -299,6 +359,19 @@ def _on_timeline_select(key="timeline_chart"):
     lo, hi = max(int(lo), FIRST_YEAR), min(int(hi), LAST_YEAR)
     if lo <= hi:
         st.session_state["year_range"] = (lo, hi)
+        st.session_state["all_years"] = False   # the drag asks for these years, so the first chart zooms in too
+
+
+def _key_year_cards(f):
+    """What happened in the extreme years that the selection includes, first year on the right."""
+    shown = [y for y in KEY_YEARS if f.years[0] <= y <= f.years[1]]
+    if not shown:
+        return
+    st.subheader("למה הנזק קופץ בלי קפיצה במספר ההכרזות?")
+    st.markdown(KEY_NOTE)
+    for col, y in zip(st.columns(len(KEY_YEARS))[::-1], shown):
+        name, numbers, text = KEY_YEARS[y]
+        col.container(border=True, key=f"{C.CARD_KEY}_{y}").markdown(f"**{y} · {name}**\n\n{numbers}\n\n{text}")
 
 
 def render(t: dict, f: Filters) -> None:
@@ -309,20 +382,30 @@ def render(t: dict, f: Filters) -> None:
         st.info("אין הכרזות שמתאימות למסננים שנבחרו. שנו את המסננים בסרגל הצד.")
         return
     unit = f"דולרים של {C.CPI_BASE_YEAR}" if f.real_dollars else "דולרים נומינליים"
-    figure = timeline_figure(decl, money, f.years, unit)
+    st.session_state.setdefault("all_years", False)
+    can_zoom = f.years != (FIRST_YEAR, LAST_YEAR)
+    all_years = st.session_state["all_years"] and can_zoom
+    figure = timeline_figure(decl, money, f.years, unit, yearly_leaders(t, f), all_years)
 
     def chart(rows, height, key):
         st.plotly_chart(panel_figure(figure, rows, height), use_container_width=True, theme=None, key=key,
                         on_select=partial(_on_timeline_select, key), selection_mode="box")
 
-    st.subheader("מספר ההכרזות זינק עד 1999")
-    st.markdown(DECL_NOTE)
-    chart((1,), 300, "timeline_chart")
+    jump_in_view = all_years or f.years[0] < MONEY_FROM
+    st.subheader("מספר ההכרזות זינק עד 1999" if jump_in_view else "מאז 1999 מספר ההכרזות יציב")
+    st.markdown(DECL_NOTE if jump_in_view else DECL_NOTE_ZOOM)
+    if can_zoom:
+        st.toggle(f"כל השנים ({FIRST_YEAR}–{LAST_YEAR}) בגרף 1", key="all_years",
+                  help="כבוי: הגרף מתמקד בטווח השנים שנבחר בסרגל הצד. גרירת מלבן על הגרף בוחרת טווח חדש.")
+    chart((1,), 350, "timeline_chart")
 
     st.subheader("מאז 1999 הנזק המוערך בשנה טיפוסית גדל בערך פי 3")
     st.markdown(MONEY_NOTE)
-    if money.damage.gt(0).any():
-        chart((2, 3), 500, "money_chart")
+    if f.years[1] < MONEY_FROM:
+        st.info(f"נתוני הכסף מתחילים ב-{MONEY_FROM}. כדי לראות אותם, בחרו טווח שנים שמגיע לפחות עד {MONEY_FROM}.")
+    elif money[money.year.between(*f.years)].damage.gt(0).any():
+        chart((2, 3), 520, "money_chart")
     else:
         st.info("אין נתוני מימון לבחירה הזו: להכרזות FM אין כספי PA.")
     st.markdown(MONEY_WARNING)
+    _key_year_cards(f)
