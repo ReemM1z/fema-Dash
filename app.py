@@ -13,9 +13,9 @@ from dashboard.data import Filters, kpis, load_tables
 
 # Session-state contract shared with the views: the sidebar filters and the map focus.
 DEFAULTS = {"year_range": C.DEFAULT_YEARS, "include_covid": False, "real_dollars": True, "decl_types": C.DECL_TYPES,
-            "groups": C.GROUP_ORDER, "map_state": None}
+            "groups": C.GROUP_ORDER, "map_state": None, "all_years": False, "season_type": None, "season_name": None}
 # Widgets that live on one page only: Streamlit drops their state when another page opens, unless it is set again.
-PAGE_WIDGETS = ["map_state", "timeline_mode", "damage_mode", "map_measure"]
+PAGE_WIDGETS = ["map_state", "all_years", "season_type", "timeline_mode", "damage_mode", "map_measure"]
 NAV_KEY, NAV_TARGET = C.NAV_KEY, "page_nav_target"   # the page pills at the top, and the page a click asked for
 ORDERED = {"decl_types": C.DECL_TYPES, "groups": C.GROUP_ORDER}   # type filters kept in this order, whatever the click order
 
@@ -127,7 +127,7 @@ def sidebar_filters():
         st.caption("חלים על כל הגרפים בכל העמודים.")
         years = st.slider(
             "טווח שנים", C.FIRST_YEAR, C.LAST_YEAR, key="year_range",
-            help="השנים שמוצגות בכל הגרפים. גרף ההכרזות מציג תמיד את כל השנים 1953–2026 ומסמן את הטווח. "
+            help="השנים שמוצגות בכל הגרפים: ציר הזמן מתמקד בטווח שנבחר. "
                  "אפשר גם לגרור מלבן על ציר הזמן בחלק המגמות. נתוני הכסף מתחילים ב-1999.")
         real = st.toggle(
             f"דולרים של {C.CPI_BASE_YEAR} (מתואם אינפלציה)", key="real_dollars",
