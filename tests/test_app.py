@@ -193,7 +193,7 @@ FULL_APP_CASES = {
     "focused state": {"map_state": "LA"},
     "no groups": {"groups": []},
 }
-CHARTS = {"home": 0, "trends": 2, "damage_types": 2, "seasonality": 2, "geography": 2, "central": 3}  # with the default filters
+CHARTS = {"home": 0, "trends": 2, "damage_types": 2, "seasonality": 2, "geography": 5, "central": 3}  # with the default filters
 
 
 @pytest.mark.skipif(not VIEWS_READY, reason="the four view modules are not written yet")

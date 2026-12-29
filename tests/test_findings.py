@@ -2,9 +2,11 @@
 
 Run from the project root: python -m pytest tests/test_findings.py -q
 """
+import pandas as pd
+
 from dashboard import config as C
 from dashboard import data as D
-from dashboard.views import seasonality, trends
+from dashboard.views import geography, seasonality, trends
 from dashboard.views.trends import yearly_declarations, yearly_money
 
 T, F = D.load_tables(), D.Filters(real_dollars=True)   # the app's default selection
@@ -56,6 +58,50 @@ def test_geography():
     states = D.state_stats(T, F).set_index("state").federal
     assert set(states.nlargest(3).index) == {"PR", "LA", "NY"}
     assert f"{pct(states.nlargest(3).sum() / states.sum())} מהמימון" in C.FINDINGS["geography"]
+
+
+def test_counties():
+    """The county half of view 4."""
+    cs, text = D.county_stats(T, F), geography.COUNTY_FINDING
+    ratio = cs[cs.damage.between(3e7, 1e8)].fundingRatio.dropna()
+    assert f"בין {pct(ratio.quantile(.1))} ל-{pct(ratio.quantile(.9))}" in text and len(ratio) > 300
+    m = D.apply_dims(T["county_year"], F)
+    for (y0, y1), label in {(1999, 2007): "1999–2007", (2017, 2023): "2017–2023"}.items():
+        s = m[m.year.between(y0, y1)]
+        assert f"{pct(s.federal.sum() / s.damage.sum())} באסונות של {label}" in text
+    money = cs[cs.federal > 0].federal.sort_values(ascending=False)
+    n_half = int((money.cumsum() < money.sum() / 2).sum()) + 1
+    assert f"{n_half} מחוזות קיבלו חצי" in geography.COUNTY_MONEY
+    assert f"רק {pct(money.sum() / D.state_stats(T, F).federal.sum())} מהמימון" in geography.COUNTY_MONEY
+
+
+def test_party():
+    """The party half of view 4: dollars per year, the storms behind them, the federal share and the count of states."""
+    text, pm = geography.PARTY_FINDING, D.party_money(T, F).set_index(["stateParty", "president"])
+    usd = lambda s, p: C.fmt_money(pm.perYear[s, p]).replace("$", "\\$")
+    assert f"{usd('D', 'D')} בשנה תחת נשיא דמוקרטי ו-{usd('D', 'R')} תחת רפובליקני" in text
+    assert f"{usd('R', 'R')} תחת נשיא רפובליקני ו-{usd('R', 'D')} תחת דמוקרטי" in text
+    share = lambda s: f"{pct(pm.federalShare[s, 'D'])} מול {pct(pm.federalShare[s, 'R'])}"
+    assert f"{share('D')} במדינות הדמוקרטיות" in text and f"{share('R')} ברפובליקניות" in text
+
+    s = D.apply_dims(T["state_year"], F)
+    s = s[s.year.between(*F.years)]
+    s = s.assign(president=s.year.map(C.PRESIDENT_PARTY))
+    for party, year, states in (("D", 2012, ["NY", "NJ"]), ("R", 2005, ["LA", "MS"])):
+        own = s[s.state.isin(C.STATE_PARTY[party]) & (s.president == party)]
+        part = own[(own.year == year) & own.state.isin(states)].federal.sum() / own.federal.sum()
+        assert f"היא {pct(part)} מהכסף" in text, (party, part)
+    g = s.groupby(["state", "president"])[["federal", "damage"]].sum()
+    by_state = (g.federal / g.damage).unstack()
+    own = sum(by_state.loc[c, p] > by_state.loc[c, "R" if p == "D" else "D"] for p in "DR" for c in C.STATE_PARTY[p])
+    assert f"רק {own} מ-{len(C.STATE_PARTY['D']) + len(C.STATE_PARTY['R'])} המדינות" in text
+
+    d = D.apply_dims(T["declarations"], F)
+    d = d[(d.declarationType == "DR") & d.year.between(*F.years)]
+    years = pd.Series(C.PRESIDENT_PARTY).loc[F.years[0]:F.years[1]].value_counts()
+    rate = lambda s, p: (d.state.isin(C.STATE_PARTY[s]) & (d.year.map(C.PRESIDENT_PARTY) == p)).sum() / years[p] / len(C.STATE_PARTY[s])
+    assert f"{rate('D', 'D'):.2f} הכרזות" in geography.PARTY_LIMITS and f"{rate('D', 'R'):.2f} תחת רפובליקני" in geography.PARTY_LIMITS
+    assert f"({rate('R', 'D'):.2f} מול {rate('R', 'R'):.2f})" in geography.PARTY_LIMITS
 
 
 def test_events():

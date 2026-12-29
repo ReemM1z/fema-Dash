@@ -41,14 +41,14 @@ def all_charts(at, open_page, step):
 
 def test_user_session(open_page):
     at = run(AppTest.from_file(str(C.ROOT / "app.py"), default_timeout=180), "defaults")
-    assert len(all_charts(at, open_page, "defaults")) == 8 and not at.metric
+    assert len(all_charts(at, open_page, "defaults")) == 11 and not at.metric
 
     at.toggle(key="include_covid").set_value(True)
     run(at, "covid")
     assert at.toggle(key="include_covid").value is True     # the selection caption is on the opening page only
     for years in [(C.FIRST_YEAR, C.LAST_YEAR), (2024, 2026)]:
         at.slider(key="year_range").set_value(years)
-        assert len(all_charts(at, open_page, years)) == 8 and not at.metric
+        assert len(all_charts(at, open_page, years)) == 11 and not at.metric
     at.button_group(key="decl_types").set_value(["EM"])
     run(at, "EM only")
     at.button_group(key="groups").set_value(["Flood"])
@@ -60,7 +60,7 @@ def test_user_session(open_page):
     at.button(key="reset_filters").click()
     run(at, "reset")
     assert at.slider(key="year_range").value == C.DEFAULT_YEARS and at.toggle(key="include_covid").value is False
-    assert len(all_charts(at, open_page, "reset")) == 8
+    assert len(all_charts(at, open_page, "reset")) == 11
 
     at.radio(key="map_measure").set_value(geography.MEASURE_RATIO)
     run(at, "ratio map")
@@ -72,13 +72,14 @@ def test_user_session(open_page):
     open_page(at, "geography")
     assert at.radio(key="map_measure").value == geography.MEASURE_RATIO        # choices survive a visit elsewhere
     at.selectbox(key="map_state").set_value("TX")
+    at.selectbox(key="county_pick").set_value("48201")
     run(at, "Texas")
     open_page(at, "home")
     open_page(at, "geography")
-    assert at.selectbox(key="map_state").value == "TX"
+    assert at.selectbox(key="map_state").value == "TX" and at.selectbox(key="county_pick").value == "48201"
     at.button(key="reset_filters").click()
     run(at, "reset again")
-    assert at.selectbox(key="map_state").value is None and at.radio(key="map_measure").value == geography.MEASURE_RATIO
+    assert at.selectbox(key="map_state").value is None and at.selectbox(key="county_pick").value is None and at.radio(key="map_measure").value == geography.MEASURE_RATIO
 
 
 def test_brushing_callbacks_drive_the_page(monkeypatch, open_page):

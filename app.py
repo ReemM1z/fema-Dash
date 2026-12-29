@@ -13,9 +13,9 @@ from dashboard.data import Filters, kpis, load_tables
 
 # Session-state contract shared with the views: the sidebar filters and the map focus.
 DEFAULTS = {"year_range": C.DEFAULT_YEARS, "include_covid": False, "real_dollars": True, "decl_types": C.DECL_TYPES,
-            "groups": C.FILTER_GROUPS, "map_state": None, "all_years": False, "season_type": None, "season_name": None}
+            "groups": C.FILTER_GROUPS, "map_state": None, "county_pick": None, "all_years": False, "season_type": None, "season_name": None}
 # Widgets that live on one page only: Streamlit drops their state when another page opens, unless it is set again.
-PAGE_WIDGETS = ["map_state", "all_years", "season_type", "timeline_mode", "damage_mode", "map_measure"]
+PAGE_WIDGETS = ["map_state", "county_pick", "all_years", "season_type", "timeline_mode", "damage_mode", "map_measure"]
 NAV_KEY, NAV_TARGET = C.NAV_KEY, "page_nav_target"   # the page pills at the top, and the page a click asked for
 ORDERED = {"decl_types": C.DECL_TYPES, "groups": C.FILTER_GROUPS}   # type filters kept in this order, whatever the click order
 
@@ -212,7 +212,8 @@ def render_footer():
     st.caption(
         "מקורות: [Disaster Declarations Summaries v2](https://www.fema.gov/openfema-data-page/disaster-declarations-summaries-v2) "
         "ו-[Public Assistance Funded Projects Details v2](https://www.fema.gov/openfema-data-page/public-assistance-funded-projects-details-v2) "
-        "מאתר OpenFEMA, נמשכו בנובמבר 2026. מדד המחירים לצרכן: CPI-U, U.S. Bureau of Labor Statistics.  \n"
+        "מאתר OpenFEMA, נמשכו בנובמבר 2026. מדד המחירים לצרכן: CPI-U, U.S. Bureau of Labor Statistics. "
+        "תוצאות הבחירות לנשיאות: [National Archives](https://www.archives.gov/electoral-college/results).  \n"
         "פרויקט בקורס ויזואליזציה של מידע, סמסטר א׳ תשפ״ז.")
 
 

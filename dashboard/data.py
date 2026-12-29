@@ -18,7 +18,7 @@ import streamlit as st
 
 from dashboard.config import (CPI_BASE_YEAR, DATA_DIR, DECL_TYPES, DEFAULT_YEARS, FIRST_YEAR, FUNDING_INCOMPLETE_FROM,
                               GEOJSON_PATH, GROUP_ORDER, LAST_YEAR, MIN_DAMAGE_FOR_RATIO, MONEY_FROM,
-                              PARTIAL_YEAR, RATIO_RANGE)
+                              PARTIAL_YEAR, PRESIDENT_PARTY, RATIO_RANGE, STATE_PARTY)
 
 GEO_LEVELS = ["county", "statewide", "no_county"]
 
@@ -268,6 +268,24 @@ def state_stats(_t, f):
     out = s.groupby("state")[["damage", "federal"]].sum().join(levels)
     out["statewideShare"] = out.damage_statewide / out.damage.where(out.damage > 0)
     return out.reset_index().sort_values("federal", ascending=False, ignore_index=True)
+
+
+@cached
+def party_money(_t, f):
+    """Federal money by the state's party (rows of STATE_PARTY) and the president's party, Statewide money included and
+    territories left out: nYears = selected money years with such a president, perYear = federal / nYears, and
+    federalShare = federal / damage. A president's party with no selected year has no rows."""
+    years = pd.Series(PRESIDENT_PARTY).loc[max(f.years[0], MONEY_FROM):f.years[1]].value_counts()
+    s = _in_years(apply_dims(_t["state_year"], f), f, MONEY_FROM)
+    s = s.assign(stateParty=s.state.map({c: p for p, codes in STATE_PARTY.items() for c in codes}),
+                 president=s.year.map(PRESIDENT_PARTY))
+    idx = pd.MultiIndex.from_product([STATE_PARTY, [p for p in ("D", "R") if p in years.index]],
+                                     names=["stateParty", "president"])
+    out = s.groupby(["stateParty", "president"])[["damage", "federal"]].sum().reindex(idx, fill_value=0.0).reset_index()
+    out["nYears"] = out.president.map(years)
+    out["perYear"] = out.federal / out.nYears
+    out["federalShare"] = out.federal / out.damage.where(out.damage > 0)
+    return out
 
 
 @cached

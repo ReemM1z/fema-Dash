@@ -59,6 +59,19 @@ STATE_HE = {
     "GU": "גואם", "AS": "סמואה האמריקנית", "MP": "איי מריאנה הצפוניים", "FM": "מיקרונזיה", "MH": "איי מרשל", "PW": "פלאו",
 }
 
+# Party of a state = the party it voted for in all seven presidential elections of 2000-2024; any other state is "swing".
+# Territories do not vote for president, so they are in none. Source: National Archives, Electoral College results.
+STATE_PARTY = {
+    "D": ["CA", "CT", "DE", "DC", "HI", "IL", "ME", "MD", "MA", "MN", "NJ", "NY", "OR", "RI", "VT", "WA"],
+    "R": ["AL", "AK", "AR", "ID", "KS", "KY", "LA", "MS", "MO", "MT", "NE", "ND", "OK", "SC", "SD", "TN", "TX", "UT", "WV", "WY"],
+    "swing": ["AZ", "CO", "FL", "GA", "IN", "IA", "MI", "NV", "NH", "NM", "NC", "OH", "PA", "VA", "WI"],
+}
+# Party of the president per money year. A year a president took office belongs to the new one (in office from 20 January).
+PRESIDENT_PARTY = {y: "D" if y <= 2000 or 2009 <= y <= 2016 or 2021 <= y <= 2024 else "R" for y in range(MONEY_FROM, LAST_YEAR + 1)}
+STATE_PARTY_LABELS = {"D": "מדינות דמוקרטיות", "R": "מדינות רפובליקניות", "swing": "מדינות מתנדנדות"}
+PRESIDENT_LABELS = {"D": "נשיא דמוקרטי", "R": "נשיא רפובליקני"}
+PARTY_COLORS = {"D": "#1757ac", "R": "#b3262a"}      # the parties' own colours; used only in view 4's party charts
+
 DECL_TYPES = ["DR", "EM", "FM"]
 # Declaration types get their own muted family (brown / lavender-gray / tan), outside the disaster-group hues:
 # no hue means both a declaration type and a disaster group, and DR/FM are no longer a red-green pair.

@@ -140,6 +140,58 @@ def test_clicks_write_the_focused_state(monkeypatch):
     assert fake["map_state"] is None
 
 
+def test_county_scatter(t):
+    cs = D.county_stats(t, D.Filters())
+    valid = cs.dropna(subset=["fundingRatio"])
+    fig = G.county_figure(cs)
+    assert [tr.name for tr in fig.data] == ["counties"] and len(fig.data[0].x) == len(valid)
+    assert fig.data[0].customdata[0][0] == valid.fips.iloc[0]                       # what the click reads
+    fig = G.county_figure(cs, "TX", "25023")
+    dots = {tr.name: tr for tr in fig.data}
+    assert len(dots["counties"].x) == (valid.state == "TX").sum() and len(dots["counties"].x) + len(dots["rest"].x) == len(valid)
+    assert len(dots["chosen"].x) == 1 and any("Plymouth" in a.text for a in fig.layout.annotations)
+    assert not G.county_figure(cs.iloc[:0]).data                                    # an empty selection does not fail
+
+
+def test_county_note(t):
+    cs = D.county_stats(t, D.Filters())
+    row = cs.set_index("fips").loc["25023"]
+    note = G.county_note(cs, "25023", "Plymouth, MA")
+    assert f"{row.fundingRatio:.0%} מנזק" in note and C.fmt_money(row.damage).replace("$", "\\$") in note
+    assert "המחוזות עם נזק מוערך דומה" in note
+    assert "אין מספיק מחוזות" in G.county_note(cs, cs.loc[cs.damage.idxmax(), "fips"], "x")     # nothing is as large
+    no_share = cs[cs.fundingRatio.isna()].fips.iloc[0]
+    assert "אין לו חלק פדרלי" in G.county_note(cs, no_share, "x")
+
+
+def test_click_picks_a_county(monkeypatch):
+    fake = {"s": {"selection": {"points": [{"customdata": ["25023", "Plymouth, MA"]}]}}}
+    monkeypatch.setattr(G.st, "session_state", fake)
+    G._county_from_click("s")
+    assert fake["county_pick"] == "25023" and fake["county_click"] == 1
+    fake["s"]["selection"]["points"] = []
+    G._county_from_click("s")                                                       # an empty click keeps the choice
+    assert fake["county_pick"] == "25023"
+
+
+def test_state_parties(t):
+    codes = [c for group in C.STATE_PARTY.values() for c in group]
+    assert len(codes) == len(set(codes)) == 51 and not set(codes) & G.OFF_MAP and set(codes) <= set(G.STATE_NAMES)
+    assert {y: C.PRESIDENT_PARTY[y] for y in (1999, 2001, 2008, 2009, 2016, 2017, 2020, 2021, 2024, 2025)} == {
+        1999: "D", 2001: "R", 2008: "R", 2009: "D", 2016: "D", 2017: "R", 2020: "R", 2021: "D", 2024: "D", 2025: "R"}
+
+
+def test_party_money(t, default):
+    pm = D.party_money(t, D.Filters())
+    assert len(pm) == 6 and pm.groupby("president").nYears.first().to_dict() == {"D": 13, "R": 12}
+    voters = default[~default.state.isin(G.OFF_MAP)]
+    assert pm.federal.sum() == pytest.approx(voters.federal.sum())                  # nothing lost but the territories
+    assert (pm.perYear * pm.nYears).sum() == pytest.approx(pm.federal.sum())
+    assert set(D.party_money(t, D.Filters(years=(2009, 2016))).president) == {"D"}  # one party only: no empty bars
+    fig = G.party_figure(pm, "perYear", "x", G._money)
+    assert len(fig.data) == 2 and [tr.marker.color for tr in fig.data] == [C.PARTY_COLORS["D"], C.PARTY_COLORS["R"]]
+
+
 RENDER_CASES = {
     "defaults": ({}, {}),
     "covid, all years": (dict(years=(C.FIRST_YEAR, C.LAST_YEAR), include_covid=True), {}),
@@ -149,6 +201,8 @@ RENDER_CASES = {
     "FM only": (dict(decl_types=("FM",)), {}),
     "ratio map": ({}, {"map_measure": G.MEASURE_RATIO}),
     "focused": ({}, {"map_state": "LA"}),
+    "county": ({}, {"map_state": "MA", "county_pick": "25023"}),
+    "one president": (dict(years=(2009, 2016)), {}),
 }
 
 
@@ -162,6 +216,8 @@ def test_render(kw, state):
     if kw.get("years", (0, 2023))[1] < C.MONEY_FROM or kw.get("decl_types") == ("FM",):
         assert not at.get("plotly_chart") and len(at.info) == 1 and not at.selectbox
         return
-    assert len(at.get("plotly_chart")) == 2 and not at.info
+    assert len(at.get("plotly_chart")) == 5 and not at.info
+    assert any("ולכן אין למה להשוות" in c.value for c in at.caption) == (kw.get("years") == (2009, 2016))
+    assert any("Plymouth, MA:" in m.value for m in at.markdown) == ("county_pick" in state)
     ratio = state.get("map_measure") == G.MEASURE_RATIO
     assert any("החלק הפדרלי הגבוה ביותר" in c.value for c in at.caption) == ratio

@@ -1,7 +1,10 @@
-"""View 4 (T6, T7): where federal PA money goes, by state.
+"""View 4 (T6, T7): where federal PA money goes, by state, by county and by party.
 
-A state choropleth with a measure switch (federal money, or federal share of damage against the median state)
-beside ranked state bars. A click on either focuses the map on that state. Figure builders are pure.
+1. A state choropleth with a measure switch (federal money, or federal share of damage against the median state)
+   beside ranked state bars. A click on either focuses the map on that state.
+2. Counties: estimated damage against the federal share, so counties with the same damage can be compared.
+3. Party: money and federal share by the state's party and the president's party.
+Figure builders are pure.
 """
 import math
 from functools import partial
@@ -12,14 +15,17 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from dashboard import data as D
-from dashboard.config import (DIVERGING_RED_BLUE, FUNDING_INCOMPLETE_FROM, INK, INK_2, MIN_DAMAGE_FOR_RATIO, MONEY_FROM,
-                              CPI_BASE_YEAR, NO_DATA, SEQUENTIAL_BLUE, SURFACE, base_layout, fmt_money, style_axes)
+from dashboard.config import (CONTEXT_COLOR, DIVERGING_RED_BLUE, FUNDING_INCOMPLETE_FROM, INK, INK_2, MIN_DAMAGE_FOR_RATIO,
+                              MONEY_FROM, CPI_BASE_YEAR, NO_DATA, PARTY_COLORS, PRESIDENT_LABELS, SEQUENTIAL_BLUE,
+                              SERIES_COLOR, STATE_PARTY, STATE_PARTY_LABELS, SURFACE, base_layout, fmt_money, style_axes)
 
 MEASURE_FEDERAL, MEASURE_RATIO = "מימון פדרלי ($)", "החלק הפדרלי מול החציון"
 RATIO_LIMIT = 0.2        # symmetric colour domain around the median state (+-20 points)
 TOP_STATES = 15
 ABOVE_MEDIAN = 8          # of the TOP_STATES bars in the ratio view: the highest 8, and the lowest 7
 CHART_HEIGHT = 440
+SIMILAR_DAMAGE = 1.5      # counties "with similar damage": from 1/1.5 to 1.5 times the county's damage
+MIN_SIMILAR = 10          # fewer counties than this are not a comparison (the few with billions in damage)
 # WebGL (tile map) traces: SVG geo traces re-project all ~3,200 polygons on every wheel or drag step (~0.4 s).
 # Plotly 7 dropped the *mapbox names; older Streamlit front ends only know those.
 MAP = "mapbox" if hasattr(go, "Choroplethmapbox") else "map"
@@ -58,6 +64,33 @@ EXPLAIN_MAP = "**צבע כהה יותר הוא יותר כסף.** לחיצה ע�
 EXPLAIN_OFF_MAP = "**פוארטו ריקו ואיי הבתולה לא מופיעות במפה,** אבל הן נמצאות בדירוג שלצדה."
 EXPLAIN_RATIO = ("**אפשר להציג גם את החלק הפדרלי מהנזק המוערך:** כחול מעל המדינה החציונית, אדום מתחתיה. הבחירה משנה גם את "
                  "המפה וגם את הדירוג.")
+
+# Fixed text for the default selection; tests/test_findings.py recomputes every number in it.
+FIXED = "(1999–2023, בלי קורונה, בלי קשר למסננים)"
+COUNTY_FINDING = (
+    f"**כן. באותו נזק מוערך, מחוזות שונים מקבלים חלק פדרלי שונה** {FIXED}. במחוזות עם נזק מוערך של \\$30M–\\$100M, "
+    "החלק הפדרלי נע לרוב בין 59% ל-86%. ככל שהאסון מאוחר יותר החלק גבוה יותר: 73% באסונות של 1999–2007, "
+    "83% באסונות של 2017–2023.")
+COUNTY_MONEY = ("**גם בין המחוזות הכסף מרוכז:** 35 מחוזות קיבלו חצי מהמימון שמשויך למחוז. רק 48% מהמימון משויך למחוז. "
+                "השאר רשום ברמת המדינה או בלי מחוז, ולכן אינו מופיע בגרף.")
+EXPLAIN_COUNTIES = ("**כל נקודה היא מחוז.** ימינה יותר: יותר נזק מוערך. גבוה יותר: הממשל הפדרלי מימן חלק גדול יותר ממנו. "
+                    "לחיצה על נקודה, או חיפוש, מסמנת מחוז ומשווה אותו למחוזות עם נזק דומה.")
+PARTY_FINDING = (
+    f"**בדולרים נראה שכן, אבל ביחס לנזק המוערך ההבדל כמעט נעלם** {FIXED}.\n"
+    "- **בדולרים:** מדינות דמוקרטיות קיבלו \\$2.7B בשנה תחת נשיא דמוקרטי ו-\\$1.9B תחת רפובליקני. מדינות רפובליקניות "
+    "קיבלו \\$4.5B תחת נשיא רפובליקני ו-\\$1.4B תחת דמוקרטי.\n"
+    "- **למה זה מטעה:** אסונות בודדים קובעים את הסכום. 2012, שנת סנדי, בניו יורק ובניו ג׳רזי היא 69% מהכסף של המדינות "
+    "הדמוקרטיות תחת נשיא דמוקרטי. 2005, שנת קתרינה, בלואיזיאנה ובמיסיסיפי היא 53% מהכסף של הרפובליקניות תחת נשיא רפובליקני.\n"
+    "- **ביחס לנזק המוערך:** החלק הפדרלי תחת נשיא דמוקרטי ותחת רפובליקני כמעט זהה, 82% מול 81% במדינות הדמוקרטיות ו-75% מול 74% ברפובליקניות. "
+    "רק 19 מ-36 המדינות קיבלו חלק גבוה יותר תחת נשיא ממפלגתן, כמעט כמו הטלת מטבע.")
+PARTY_METHOD = (
+    "מדינה דמוקרטית או רפובליקנית: הצביעה לאותה מפלגה בכל שבע הבחירות לנשיאות ב-2000–2024 "
+    f"({len(STATE_PARTY['D'])} דמוקרטיות, כולל וושינגטון די. סי., ו-{len(STATE_PARTY['R'])} רפובליקניות). השאר מתנדנדות. הטריטוריות, "
+    "ובהן פוארטו ריקו, לא מצביעות לנשיאות ולכן אינן כאן. הנשיא נקבע לפי שנת ההכרזה.")
+PARTY_LIMITS = (
+    "**מגבלה.** הנתונים מכסים חמישה נשיאים בלבד, ולכן אי אפשר לשלול השפעה קטנה. גם מספר ההכרזות אינו חד-משמעי: מדינה דמוקרטית "
+    "קיבלה בממוצע 1.02 הכרזות אסון גדול (DR) בשנה תחת נשיא דמוקרטי ו-0.81 תחת רפובליקני, אבל במדינות הרפובליקניות אין הבדל "
+    "כזה (1.33 מול 1.35).")
 
 
 # ---------- formatting ----------
@@ -264,6 +297,86 @@ def state_bars_figure(ss, n=TOP_STATES, focus=None):
     return fig
 
 
+def county_figure(cs, state=None, county=None):
+    """One dot per county with a valid federal share: damage (log) against the share, and the median county as a line.
+    With a focused state its counties keep the colour and the rest turn gray. The chosen county gets a ring and its name.
+    customdata[0] is the FIPS, which the click callback reads."""
+    d = cs.dropna(subset=["fundingRatio"])
+    label = d.countyName + ", " + d.state
+    focused = d.state == state if state else pd.Series(True, index=d.index)
+    hover = "<b>%{customdata[1]}</b><br>" + "<br>".join(_rtl(s) for s in [
+        "החלק הפדרלי: %{customdata[2]}", "נזק מוערך: %{customdata[3]}", "מימון פדרלי: %{customdata[4]}"]) + "<extra></extra>"
+    fig = go.Figure()
+
+    def dots(mask, name, **marker):
+        p = d[mask]
+        if len(p):
+            fig.add_trace(go.Scattergl(
+                x=p.damage, y=p.fundingRatio, mode="markers", name=name, marker=marker, hovertemplate=hover,
+                customdata=np.column_stack([p.fips, label[mask], [_pct(v) for v in p.fundingRatio],
+                                            [_money(v) for v in p.damage], [_money(v) for v in p.federal]]),
+                selected=dict(marker=dict(opacity=marker["opacity"])), unselected=dict(marker=dict(opacity=marker["opacity"]))))
+    dots(~focused, "rest", color=CONTEXT_COLOR, size=6, opacity=0.35)
+    dots(focused, "counties", color=SERIES_COLOR, size=8 if state else 6, opacity=0.8 if state else 0.45)
+    dots(d.fips == county, "chosen", color=SERIES_COLOR, size=14, opacity=1, line=dict(color=INK, width=2.5))
+    median = d.fundingRatio.median()
+    if len(d):
+        fig.add_hline(y=median, line=dict(color=INK, width=1.5, dash="dash"))
+        fig.add_annotation(x=1, xref="paper", xanchor="right", y=median, yanchor="bottom", showarrow=False,
+                           text=_rtl(f"המחוז החציוני: {_pct(median)}"), bgcolor="rgba(255,255,255,0.8)", font=dict(size=14, color=INK))
+    for r in d[d.fips == county].itertuples():
+        fig.add_annotation(x=math.log10(r.damage), y=r.fundingRatio, text=f"<b>{r.countyName}, {r.state}</b>", showarrow=False,
+                           yshift=20, bgcolor="rgba(255,255,255,0.85)", font=dict(size=14, color=INK))
+    fig.update_layout(**base_layout(height=CHART_HEIGHT, margin=dict(l=10, r=10, t=10, b=50), showlegend=False),
+                      hoverlabel_align="right")
+    style_axes(fig)
+    ticks = range(6, 12)
+    fig.update_xaxes(type="log", tickvals=[10 ** k for k in ticks], ticktext=[_pow10(k) for k in ticks],
+                     title_text=_rtl("נזק מוערך (דולרים, סקאלה לוגריתמית)"))
+    fig.update_yaxes(tickformat=".0%", range=[0.22, 1.04], title_text=_rtl("החלק הפדרלי מהנזק המוערך"))
+    return fig
+
+
+def county_note(cs, county, label):
+    """The chosen county in words, against the counties with similar damage."""
+    d = cs.dropna(subset=["fundingRatio"]).set_index("fips")
+    if county not in d.index:
+        return (f"**{label}:** אין לו חלק פדרלי להצגה בבחירה הזו. החלק מחושב רק לנזק מוערך של {_money(MIN_DAMAGE_FOR_RATIO)} ומעלה, "
+                "ורק כשהוא בין 25% ל-100%.").replace("$", "\\$")
+    c = d.loc[county]
+    near = d[d.damage.between(c.damage / SIMILAR_DAMAGE, c.damage * SIMILAR_DAMAGE)].drop(county).fundingRatio
+    text = f"**{label}:** החלק הפדרלי הוא {_pct(c.fundingRatio)} מנזק מוערך של {_money(c.damage)}."
+    if len(near) < MIN_SIMILAR:
+        text += " אין מספיק מחוזות עם נזק מוערך דומה כדי להשוות."
+    else:
+        text += (f" ב-{len(near):,} המחוזות עם נזק מוערך דומה החציון הוא {_pct(near.median())}, "
+                 f"ו-{_pct((near < c.fundingRatio).mean())} מהם קיבלו חלק נמוך יותר.")
+    return text.replace("$", "\\$")
+
+
+def party_figure(pm, column, title, fmt, top=None):
+    """Grouped bars: the state's party on the x axis, one colour per president's party. column of D.party_money."""
+    fig = go.Figure()
+    for p, d in pm.groupby("president"):
+        fig.add_trace(go.Bar(
+            x=[_rtl(STATE_PARTY_LABELS[s]) for s in d.stateParty], y=d[column], name=_rtl(PRESIDENT_LABELS[p]),
+            marker=dict(color=PARTY_COLORS[p], cornerradius=4), text=[fmt(v) for v in d[column]], textposition="outside",
+            cliponaxis=False, constraintext="none", textfont=dict(color=INK, size=14),
+            customdata=np.column_stack([[_money(v) for v in d.federal], [_money(v) for v in d.damage],
+                                        [_pct(v) for v in d.federalShare], d.nYears.astype(str)]),
+            hovertemplate="<b>%{x}</b><br>" + "<br>".join(_rtl(s) for s in [
+                PRESIDENT_LABELS[p] + " (%{customdata[3]} שנים)", "מימון פדרלי בסך הכול: %{customdata[0]}",
+                "נזק מוערך: %{customdata[1]}", "החלק הפדרלי: %{customdata[2]}"]) + "<extra></extra>"))
+    fig.update_layout(**base_layout(height=360, barmode="group", bargap=0.3, margin=dict(l=10, r=10, t=80, b=50),
+                                    title=dict(text=_rtl(title), x=1, xanchor="right", font=dict(size=16)),
+                                    legend=dict(orientation="h", yanchor="bottom", y=1.02, x=1, xanchor="right")),
+                      hoverlabel_align="right")
+    style_axes(fig)
+    fig.update_xaxes(showgrid=False, tickfont=dict(color=INK, size=14), title_text=_rtl("המדינה, לפי הצבעתה לנשיאות"))
+    fig.update_yaxes(visible=False, range=[0, top or (pm[column].max() or 1) * 1.15])
+    return fig
+
+
 # ---------- focus callbacks ----------
 
 # "map_state" (the focused state) is the single source of truth: the selectbox and a click on either chart write it.
@@ -275,6 +388,13 @@ def _focus_from_click(key, index):
     code = points[0]["customdata"][index] if points and points[0].get("customdata") else None
     st.session_state["map_state"] = code if code in STATE_NAMES and code not in OFF_MAP else None
     st.session_state["geo_click"] = st.session_state.get("geo_click", 0) + 1
+
+
+def _county_from_click(key):
+    points = st.session_state[key]["selection"].get("points", [])
+    if points and points[0].get("customdata"):
+        st.session_state["county_pick"] = points[0]["customdata"][0]
+    st.session_state["county_click"] = st.session_state.get("county_click", 0) + 1
 
 
 # ---------- section ----------
@@ -326,3 +446,39 @@ def render(t: dict, f: D.Filters) -> None:
                         on_select=partial(_focus_from_click, bars_key, 2), selection_mode="points")
         st.caption(f"{ABOVE_MEDIAN} המדינות והטריטוריות עם החלק הפדרלי הגבוה ביותר, ו-{TOP_STATES - ABOVE_MEDIAN} עם הנמוך ביותר."
                    if ratio else f"{TOP_STATES} המדינות עם המימון הגבוה ביותר.")
+
+    render_counties(t, f, opts, state)
+    render_party(t, f)
+
+
+def render_counties(t, f, opts, state):
+    st.subheader("האם יש מחוזות שמקבלים יותר על אותו נזק מוערך?")
+    for line in (COUNTY_FINDING, COUNTY_MONEY, EXPLAIN_COUNTIES):
+        st.markdown(line)
+    cs, labels = D.county_stats(t, f), dict(zip(opts.fips, opts.label))
+    county = st.selectbox("חיפוש מחוז", list(labels), index=None, key="county_pick", format_func=labels.get, placeholder="כל המחוזות")
+    if county:
+        st.markdown(county_note(cs, county, labels[county]))
+    if cs.fundingRatio.isna().all():
+        st.info("אין בבחירה הזו מחוזות עם מספיק נזק מוערך כדי לחשב חלק פדרלי.")
+        return
+    key = f"county_scatter_{st.session_state.get('county_click', 0)}"
+    st.plotly_chart(county_figure(cs, state, county), use_container_width=True, theme=None, key=key,
+                    on_select=partial(_county_from_click, key), selection_mode="points")
+    st.caption(f"{cs.fundingRatio.notna().sum():,} מחוזות עם נזק מוערך של מיליון דולר ומעלה."
+               + (f" בכחול: המחוזות של {_state_label(state)}, המדינה שבמיקוד." if state else ""))
+
+
+def render_party(t, f):
+    st.subheader("האם מדינות קיבלו יותר כשהנשיא היה ממפלגתן?")
+    st.markdown(PARTY_FINDING)
+    pm = D.party_money(t, f)
+    dollars, share = st.columns(2, gap="medium")[::-1]           # RTL: the dollars first, on the right
+    dollars.plotly_chart(party_figure(pm, "perYear", "מימון פדרלי בממוצע לשנה", _money), use_container_width=True, theme=None,
+                         key="party_money")
+    share.plotly_chart(party_figure(pm, "federalShare", "החלק הפדרלי מהנזק המוערך", _pct, top=1.1), use_container_width=True,
+                       theme=None, key="party_share")
+    if pm.president.nunique() == 1:
+        st.caption(f"בטווח השנים שנבחר היה רק {PRESIDENT_LABELS[pm.president.iloc[0]]}, ולכן אין למה להשוות.")
+    st.caption(PARTY_METHOD)
+    st.markdown(PARTY_LIMITS)
