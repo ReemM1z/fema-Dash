@@ -2,6 +2,8 @@
 
 Run from the project root: python -m pytest tests/test_seasonality.py -q
 """
+import re
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -75,6 +77,32 @@ def test_damage_states(t):
     assert totals["00"].idxmax() == 12 and f"{totals['00'][12] / 1e9:.1f}" == "10.1"
     html = S.damage_html(states, md, f.years, True, True)
     assert html.count('class="bar"') == 12 and "דצמבר מוביל" in html and "**" not in html
+
+
+def test_damage_bars_use_a_square_root_axis_and_labels_the_season_colours(t):
+    f = Filters(real_dollars=True)
+    wide = S.damage_by_group(t, f)
+    html = S.damage_html(S.damage_states(wide, S.sept11_damage(t, f)), monthly_damage(t, f), f.years, True, True)
+    bars = re.findall(r'class="bar" style="--s11:([\d.]+)%', html)
+    months = [m for ms in S.SEASONS.values() for m in ms]
+    assert len(bars) == 12 and f".dmg .bar{{width:62%;background:{S.NAVY}" in html       # every bar in one colour
+    assert re.findall(r'class="months" style="color:(#\w+)"', html) == [config.SEASON_COLORS[s] for s in S.SEASONS]
+    height, total = {m: float(h) for m, h in zip(months, bars)}, wide.sum(axis=1)
+    assert height[9] / height[7] == pytest.approx(np.sqrt(total[9] / total[7]), rel=1e-3)
+    assert S.SCALE_NOTE in html                                          # the reader is told about the scale
+
+
+@pytest.mark.parametrize("top", [1.0, 3e4, 7.3e6, 2e8, 1.2e10, 1.74e11])
+def test_square_root_ticks(top):
+    ticks = S._sqrt_ticks(top)
+    at = [S._height(v, top) for v in ticks]
+    assert ticks[0] == 0 and at == sorted(at) and at[-1] <= 1 and all(b - a >= 0.13 - 1e-9 for a, b in zip(at, at[1:]))
+    assert top < 10 or 3 <= len(ticks) <= 8
+    assert S._height(-5, top) == 0
+
+
+def test_tick_labels():
+    assert [S._tick_label(v) for v in (0, 5e8, 1.5e11, 2e3)] == ["$0", "$500M", "$150B", "$2K"]
 
 
 def test_conclusion_covers_every_switch_state(t):

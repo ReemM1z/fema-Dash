@@ -17,7 +17,7 @@ import streamlit as st
 from dashboard import data as D
 from dashboard.config import (CONTEXT_COLOR, DIVERGING_RED_BLUE, FUNDING_INCOMPLETE_FROM, INK, INK_2, MIN_DAMAGE_FOR_RATIO,
                               MONEY_FROM, CPI_BASE_YEAR, NO_DATA, PARTY_COLORS, PRESIDENT_LABELS, SEQUENTIAL_BLUE,
-                              SERIES_COLOR, STATE_PARTY, STATE_PARTY_LABELS, SURFACE, base_layout, fmt_money, style_axes)
+                              SERIES_COLOR, STATE_PARTY_LABELS, SURFACE, base_layout, fmt_money, style_axes)
 
 MEASURE_FEDERAL, MEASURE_RATIO = "מימון פדרלי ($)", "החלק הפדרלי מול החציון"
 RATIO_LIMIT = 0.2        # symmetric colour domain around the median state (+-20 points)
@@ -83,14 +83,7 @@ PARTY_FINDING = (
     "הדמוקרטיות תחת נשיא דמוקרטי. 2005, שנת קתרינה, בלואיזיאנה ובמיסיסיפי היא 53% מהכסף של הרפובליקניות תחת נשיא רפובליקני.\n"
     "- **ביחס לנזק המוערך:** החלק הפדרלי תחת נשיא דמוקרטי ותחת רפובליקני כמעט זהה, 82% מול 81% במדינות הדמוקרטיות ו-75% מול 74% ברפובליקניות. "
     "רק 19 מ-36 המדינות קיבלו חלק גבוה יותר תחת נשיא ממפלגתן, כמעט כמו הטלת מטבע.")
-PARTY_METHOD = (
-    "מדינה דמוקרטית או רפובליקנית: הצביעה לאותה מפלגה בכל שבע הבחירות לנשיאות ב-2000–2024 "
-    f"({len(STATE_PARTY['D'])} דמוקרטיות, כולל וושינגטון די. סי., ו-{len(STATE_PARTY['R'])} רפובליקניות). השאר מתנדנדות. הטריטוריות, "
-    "ובהן פוארטו ריקו, לא מצביעות לנשיאות ולכן אינן כאן. הנשיא נקבע לפי שנת ההכרזה.")
-PARTY_LIMITS = (
-    "**מגבלה.** הנתונים מכסים חמישה נשיאים בלבד, ולכן אי אפשר לשלול השפעה קטנה. גם מספר ההכרזות אינו חד-משמעי: מדינה דמוקרטית "
-    "קיבלה בממוצע 1.02 הכרזות אסון גדול (DR) בשנה תחת נשיא דמוקרטי ו-0.81 תחת רפובליקני, אבל במדינות הרפובליקניות אין הבדל "
-    "כזה (1.33 מול 1.35).")
+PARTY_LIMITS = "**מגבלה.** הנתונים מכסים חמישה נשיאים בלבד, ולכן אי אפשר לשלול השפעה קטנה."
 
 
 # ---------- formatting ----------
@@ -390,6 +383,26 @@ def _focus_from_click(key, index):
     st.session_state["geo_click"] = st.session_state.get("geo_click", 0) + 1
 
 
+# Plotly's reset button only redraws in the browser and Streamlit does not report it, so this small component listens for
+# a click on it, in the map and in the county chart, and tells Python. data = whether a state is focused at all.
+RESET_JS = """
+export default function ({ data, setTriggerValue }) {
+  const onClick = (e) => {
+    const button = e.target.closest?.(".modebar-btn");
+    const reset = button && (button.dataset.attr === "reset" || (button.dataset.attr === "zoom" && button.dataset.val === "reset"));
+    if (data && reset && button.closest('[class*="st-key-county_scatter"], [class*="st-key-state_map"]')) setTriggerValue("reset", true);
+  };
+  document.addEventListener("click", onClick, true);
+  return () => document.removeEventListener("click", onClick, true);
+}
+"""
+
+
+def _clear_focus():
+    """The reset button of the map or of the county chart: back to the whole country."""
+    st.session_state["map_state"] = None
+
+
 def _county_from_click(key):
     points = st.session_state[key]["selection"].get("points", [])
     if points and points[0].get("customdata"):
@@ -449,6 +462,7 @@ def render(t: dict, f: D.Filters) -> None:
 
     render_counties(t, f, opts, state)
     render_party(t, f)
+    st.components.v2.component("chart_reset", js=RESET_JS)(key="chart_reset", data=bool(state), on_reset_change=_clear_focus)
 
 
 def render_counties(t, f, opts, state):
@@ -480,5 +494,4 @@ def render_party(t, f):
                        theme=None, key="party_share")
     if pm.president.nunique() == 1:
         st.caption(f"בטווח השנים שנבחר היה רק {PRESIDENT_LABELS[pm.president.iloc[0]]}, ולכן אין למה להשוות.")
-    st.caption(PARTY_METHOD)
     st.markdown(PARTY_LIMITS)

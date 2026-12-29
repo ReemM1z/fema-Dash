@@ -2,8 +2,6 @@
 
 Run from the project root: python -m pytest tests/test_findings.py -q
 """
-import pandas as pd
-
 from dashboard import config as C
 from dashboard import data as D
 from dashboard.views import geography, seasonality, trends
@@ -76,7 +74,7 @@ def test_counties():
 
 
 def test_party():
-    """The party half of view 4: dollars per year, the storms behind them, the federal share and the count of states."""
+    """The party half of view 4: dollars per year, the storms behind them, the federal share."""
     text, pm = geography.PARTY_FINDING, D.party_money(T, F).set_index(["stateParty", "president"])
     usd = lambda s, p: C.fmt_money(pm.perYear[s, p]).replace("$", "\\$")
     assert f"{usd('D', 'D')} בשנה תחת נשיא דמוקרטי ו-{usd('D', 'R')} תחת רפובליקני" in text
@@ -95,13 +93,7 @@ def test_party():
     by_state = (g.federal / g.damage).unstack()
     own = sum(by_state.loc[c, p] > by_state.loc[c, "R" if p == "D" else "D"] for p in "DR" for c in C.STATE_PARTY[p])
     assert f"רק {own} מ-{len(C.STATE_PARTY['D']) + len(C.STATE_PARTY['R'])} המדינות" in text
-
-    d = D.apply_dims(T["declarations"], F)
-    d = d[(d.declarationType == "DR") & d.year.between(*F.years)]
-    years = pd.Series(C.PRESIDENT_PARTY).loc[F.years[0]:F.years[1]].value_counts()
-    rate = lambda s, p: (d.state.isin(C.STATE_PARTY[s]) & (d.year.map(C.PRESIDENT_PARTY) == p)).sum() / years[p] / len(C.STATE_PARTY[s])
-    assert f"{rate('D', 'D'):.2f} הכרזות" in geography.PARTY_LIMITS and f"{rate('D', 'R'):.2f} תחת רפובליקני" in geography.PARTY_LIMITS
-    assert f"({rate('R', 'D'):.2f} מול {rate('R', 'R'):.2f})" in geography.PARTY_LIMITS
+    assert "חמישה נשיאים" in geography.PARTY_LIMITS       # Clinton, Bush, Obama, Trump, Biden
 
 
 def test_events():

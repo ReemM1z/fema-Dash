@@ -174,6 +174,13 @@ def test_click_picks_a_county(monkeypatch):
     assert fake["county_pick"] == "25023"
 
 
+def test_reset_clears_the_focused_state(monkeypatch):
+    fake = {"map_state": "TX", "county_pick": "48201"}
+    monkeypatch.setattr(G.st, "session_state", fake)
+    G._clear_focus()
+    assert fake == {"map_state": None, "county_pick": "48201"}
+
+
 def test_state_parties(t):
     codes = [c for group in C.STATE_PARTY.values() for c in group]
     assert len(codes) == len(set(codes)) == 51 and not set(codes) & G.OFF_MAP and set(codes) <= set(G.STATE_NAMES)

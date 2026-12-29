@@ -24,11 +24,12 @@ SEASON_OF = {m: s for s, months in SEASONS.items() for m in months}
 ROW_PX, BAR_PX = 68, 160
 MARGIN_L = 172       # the same on both charts, so a season's column sits at the same place in both
 PERCENT_PX = 12      # the percentages stay quiet beside the bars
-NAVY = "#1e3a5f"     # the money section's one colour
+NAVY = "#1e3a5f"     # the money section's one colour; only its month and season labels take the season's colour
 FADED = 0.4          # opacity of a row's bars outside its peak season, and of months outside the picked season
 # rows run by peak season, so the peaks make a diagonal; the two types without a clear season are last
 ROW_ORDER = ["Winter", "Flood", "Fire", "Hurricane/Tropical", "Severe Storm", "Geologic", "Biological", "Other"]
 X_TITLES = ["חלק מההכרזות של אותו סוג אסון (%)", "חודש תחילת האירוע"]
+SCALE_NOTE = "הגובה לפי שורש ריבועי, כדי שיראו גם את החודשים הקטנים: עמודה גבוהה פי 2 היא נזק גדול פי 4."
 TITLES = ["חלק ההכרזות של כל סוג אסון בכל עונה", "סכום הנזק המוערך לפי חודש, כל השנים שנבחרו יחד"]
 
 # "\\$": two bare dollar signs in one markdown string render as LaTeX
@@ -172,9 +173,14 @@ DAMAGE_CSS = """<style>
 .dmg .bars{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;border-bottom:1px solid #cbd5e1}
 .dmg .col{display:flex;flex-direction:column-reverse;align-items:center;height:100%}
 .dmg .bar{flex:none;height:var(--h);transition:height .8s cubic-bezier(.65,0,.35,1)}
-.dmg .bar{width:62%;background:""" + NAVY + """;border-radius:8px 8px 0 0}
+.dmg .bar{width:62%;background:""" + NAVY + """;border-radius:8px 8px 0 0;position:relative}
+.dmg .note{direction:rtl;color:#4d4d4d;margin:2px 0 10px}
 .dmg .stack{position:relative;width:100%;height:18px}.dmg .stack span{position:absolute;inset:0;text-align:center}
-.dmg .axis span{position:absolute;right:0;transform:translateY(50%)}
+.dmg .bars .stack span{text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 4px #fff}   /* over the grid lines */
+.dmg .axis{border-right:1px solid #94a3b8}
+.dmg .axis span{position:absolute;right:9px;transform:translateY(50%)}
+.dmg .axis span::after{content:"";position:absolute;right:-9px;top:50%;width:6px;border-top:1px solid #94a3b8}
+.dmg .grid{position:absolute;inset:0}.dmg .grid i{position:absolute;left:0;right:0;border-top:1px solid #e7e7e7}
 .dmg .months{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;padding-top:4px}
 .dmg .v{opacity:0;visibility:hidden;transition:opacity .5s}
 .dmg .text{display:grid}.dmg .text>.v{grid-area:1/1}
@@ -211,10 +217,27 @@ def _variants(texts, tag="span"):
     return "".join(f'<{tag} class="v v{state}">{texts[state]}</{tag}>' for state in STATES)
 
 
-def _nice_step(top):
-    """A round tick step giving 3 to 6 ticks under top."""
-    step = 10 ** math.floor(math.log10(top / 3))
-    return next(step * k for k in (1, 2, 5, 10) if top / (step * k) <= 6)
+def _height(value, top):
+    """Position on the square-root axis, 0 to 1. A negative sum (cancelled projects) is drawn as zero."""
+    return math.sqrt(max(value, 0) / top)
+
+
+def _sqrt_ticks(top, gap=0.13):
+    """0 and round amounts under top, from the largest down, at least gap of the axis height apart."""
+    ticks, last = [], 1 + gap
+    for power in range(math.floor(math.log10(top)), -1, -1):
+        for k in (5, 2, 1.5, 1):
+            at = _height(k * 10 ** power, top)
+            if at <= min(1, last - gap) and at >= gap:
+                ticks.append(k * 10 ** power)
+                last = at
+    return [0, *reversed(ticks)]
+
+
+def _tick_label(v):
+    """$150B / $0 / $500M: like fmt_money, without a needless .0"""
+    unit, size = next(((u, s) for u, s in (("B", 1e9), ("M", 1e6), ("K", 1e3)) if v >= s), ("", 1))
+    return f"${v / size:g}{unit}"
 
 
 def conclusion(totals, state, hurricanes, sept11):
@@ -240,7 +263,7 @@ def conclusion(totals, state, hurricanes, sept11):
 def damage_html(states, md, years, hurricanes, sept11):
     """The money section: heading, sentence, switches, stacked bars per month and the summary sentence."""
     totals = {s: w.sum(axis=1) for s, w in states.items()}
-    peak = {s: max(t.max(), 1.0) * 1.12 for s, t in totals.items()}
+    peak = {s: max(t.max(), 1.0) * 1.2 for s, t in totals.items()}
     money = {s: fmt_money(t[9]) for s, t in totals.items()}
     titles = {s: f"ספטמבר לבדו: {money[s]} נזק מוערך בסך הכול" for s in ("11", "10")}
     titles.update({"01": f"בלי הוריקנים ספטמבר יורד ל-{money['01']}", "00": f"בלי אירועים חריגים, {MONTHS_FULL[totals['00'].idxmax() - 1]} מוביל"})
@@ -255,28 +278,29 @@ def damage_html(states, md, years, hurricanes, sept11):
         checked = "" if css == "h" and not shown else " checked"
         return f'<label{hide}><input type="checkbox" class="{css}"{checked}>{label}</label>'
 
-    ticks = {}
+    ticks, lines = {}, {}
     for s, top in peak.items():
-        step = _nice_step(top / 1e9)
-        ticks[s] = "".join(f'<span style="bottom:{k * step * 1e9 / top:.2%}">${k * step:g}B</span>'
-                           for k in range(int(top / 1e9 // step) + 1))
+        at = {v: f"{_height(v, top):.2%}" for v in _sqrt_ticks(top)}
+        ticks[s] = "".join(f'<span style="bottom:{y}">{_tick_label(v)}</span>' for v, y in at.items())
+        lines[s] = "".join(f'<i style="bottom:{y}"></i>' for v, y in at.items() if v)
+    grid = "".join(f'<div class="grid v v{s}">{lines[s]}</div>' for s in STATES)
     seasons = ""
     for season, months in SEASONS.items():
         bars = ""
         for m in months:
             label = _variants({s: fmt_money(totals[s][m]) for s in STATES})
-            height = ";".join(f"--s{s}:{totals[s][m] / peak[s]:.3%}" for s in STATES)
+            height = ";".join(f"--s{s}:{_height(totals[s][m], peak[s]):.3%}" for s in STATES)
             bars += f'<div class="col"><div class="bar" style="{height}"></div><div class="stack">{label}</div></div>'
         names = "".join(f"<span>{MONTHS_HE[m - 1]}</span>" for m in months)
         total = _variants({s: f"{season}: {fmt_money(totals[s][months].sum())}" for s in STATES})
-        seasons += (f'<div><div class="bars">{bars}</div><div class="months" style="color:{NAVY}">{names}</div>'
-                    f'<div class="stack text" style="color:{NAVY}" dir="rtl">{total}</div></div>')
+        seasons += (f'<div><div class="bars">{grid}{bars}</div><div class="months" style="color:{SEASON_COLORS[season]}">{names}</div>'
+                    f'<div class="stack text" style="color:{SEASON_COLORS[season]};font-weight:600" dir="rtl">{total}</div></div>')
     axis = "".join(f'<div class="v v{s}">{ticks[s]}</div>' for s in STATES)
     return (DAMAGE_CSS + '<div class="dmg">'
             f'<div class="text">{_variants({s: f"<h3>{titles[s]}</h3><p>{_html(texts[s])}</p>" for s in STATES}, "div")}</div>'
             f'<div class="text">{_variants({s: _html(conclusion(totals, s, hurricanes, sept11)) for s in STATES}, "p")}</div>'
             f'<div class="switches">{switch("h", "כולל הוריקנים", hurricanes)}{switch("s", "כולל 11 בספטמבר", sept11)}</div>'
-            f'<div class="card"><strong>{TITLES[1]}</strong>'
+            f'<div class="card"><strong>{TITLES[1]}</strong><div class="note">{SCALE_NOTE}</div>'
             f'<div class="plot"><div class="axis">{axis}</div>{seasons}</div><div class="xt">{X_TITLES[1]}</div></div>'
             f'<div class="text">{_variants(summaries, "p")}</div></div>')
 

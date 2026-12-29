@@ -116,8 +116,9 @@ MONTHS_HE = ["ינו׳", "פבר׳", "מרץ", "אפר׳", "מאי", "יוני",
              "יולי", "אוג׳", "ספט׳", "אוק׳", "נוב׳", "דצמ׳"]
 
 
-# Season names and their month labels (view 3) share a colour, so a month reads as part of its season
-SEASON_COLORS = {"חורף": "#1b64be", "אביב": "#2e7d32", "קיץ": "#c2410c", "סתיו": "#7c4a21"}
+# Season names and their month labels (view 3) share a colour, so a month reads as part of its season. Text only:
+# the summer is a dark yellow, because a bright one is unreadable on white.
+SEASON_COLORS = {"חורף": "#1b64be", "אביב": "#2e7d32", "קיץ": "#856300", "סתיו": "#7c4a21"}
 
 
 @dataclass(frozen=True)
@@ -307,8 +308,9 @@ RTL_CSS = f"""<style>
 [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {{font-size: .95rem; color: #4d4d4d; opacity: 1;}}
 /* the page menu: a row of rounded pills at the top of every page, the open page in white */
 [data-testid="stButtonGroup"] {{direction: rtl;}}
-/* the five pages in one low row; only a phone-wide window wraps them */
-.st-key-{NAV_KEY} [data-testid="stButtonGroup"] > div {{display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .35rem;}}
+/* the opening page alone in the top row, the five numbered pages in one low row under it; only a phone-wide window wraps them */
+.st-key-{NAV_KEY} [data-testid="stButtonGroup"] > div {{display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .35rem;}}
+.st-key-{NAV_KEY} [data-testid="stButtonGroup"] > div > button:nth-child(2) {{grid-column-start: 1;}}   /* page 1 starts the second row, under the opening page */
 @media (max-width: 700px) {{.st-key-{NAV_KEY} [data-testid="stButtonGroup"] > div {{grid-template-columns: repeat(2, minmax(0, 1fr));}}}}
 .st-key-{NAV_KEY} button {{border-radius: 999px !important; padding: .1rem .4rem; min-height: 1.7rem;}}
 .st-key-{NAV_KEY} button p {{font-size: .85rem; white-space: nowrap;}}
