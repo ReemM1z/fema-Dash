@@ -166,6 +166,23 @@ def test_reset_restores_defaults_and_clears_brushing(at):
     assert len(at.metric) == 4 and not at.warning
 
 
+def test_filters_survive_a_page_change():
+    at = AppTest.from_file(str(C.ROOT / "app.py"), default_timeout=180).run()
+    at.slider(key="year_range").set_value((2005, 2012))
+    at.toggle(key="include_covid").set_value(True)
+    at.toggle(key="real_dollars").set_value(False)
+    at.button_group(key="decl_types").set_value(["DR"])
+    at.button_group(key="groups").set_value(["Fire", "Flood"]).run()
+    for title, header in (("עונתיות", "seasonality"), ("סוגי אסון", "damage_types")):
+        at.button_group(key=C.NAV_KEY).set_value(title).run()   # a click on a page pill
+        assert not at.exception, [e.value for e in at.exception]
+        assert [h.value for h in at.main.header] == [C.PAGE_TITLES[header]]
+        assert at.slider(key="year_range").value == (2005, 2012)
+        assert at.toggle(key="include_covid").value is True and at.toggle(key="real_dollars").value is False
+        assert at.button_group(key="decl_types").value == ["DR"]
+        assert at.button_group(key="groups").value == ["Fire", "Flood"]
+
+
 # Full page, views included. Session state is preset before the first run, as a callback or a widget would set it.
 FULL_APP_CASES = {
     "defaults": {},

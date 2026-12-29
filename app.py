@@ -113,15 +113,20 @@ def render_nav(pages, current):
              width="stretch")   # full row, so the rtl CSS puts the pills on the right
 
 
+def keep_widget_state():
+    """Set every filter and page widget again, so Streamlit keeps it although this run may not draw it. Must run before
+    st.switch_page: that ends the run before the sidebar is drawn, which used to reset all the filters."""
+    for key in [*DEFAULTS, *PAGE_WIDGETS]:
+        if key in st.session_state:
+            st.session_state[key] = st.session_state[key]
+
+
 def sidebar_filters():
     """The global filters under their contract keys. None, after a warning, when no type or no group is chosen."""
     url = params_to_state(st.query_params)  # read once per session: a refresh or a shared link
     for key, value in DEFAULTS.items():
         if key not in st.session_state:  # widgets get no value=, so callbacks and reset may set their state
             st.session_state[key] = copy(url.get(key, value))
-    for key in PAGE_WIDGETS:
-        if key in st.session_state:
-            st.session_state[key] = st.session_state[key]
     with st.sidebar:
         st.header("מסננים")
         st.caption("חלים על כל הגרפים בכל העמודים.")
@@ -214,7 +219,7 @@ def render_links(pages):
     """The opening page's jump list: the question each page answers and its finding, under a link to it."""
     for col, page, (name, _, question) in zip(st.columns(4)[::-1], pages, PAGES):  # first page on the right (RTL)
         with col.container(border=True):
-            st.page_link(page)
+            st.page_link(page, query_params=state_to_params(st.session_state))
             finding = C.CARDS[name].replace("–", "–\u2060")  # word joiner: never wrap inside a range
             st.markdown(f"**{question}**\n\n{finding}")
 
@@ -248,9 +253,11 @@ def main():
                   for i, (name, title, _) in enumerate(PAGES, 1)]
     pages = [st.Page(home, title="עמוד פתיחה", icon=":material/home:", default=True), *view_pages]
     current = st.navigation(pages, position="hidden")   # the menu is the row of pills, not the sidebar
+    keep_widget_state()
     target = st.session_state.pop(NAV_TARGET, None)
     if target and target != current.title:
-        st.switch_page(next(p for p in pages if p.title == target))
+        st.switch_page(next(p for p in pages if p.title == target),   # the filters go along: a URL changed after the
+                       query_params=state_to_params(st.session_state))   # switch would trap the browser's back button
     render_banner(pages, current)
     f = sidebar_filters()  # here and not inside a page, so the filters keep their values on every page
     if f is not None:
