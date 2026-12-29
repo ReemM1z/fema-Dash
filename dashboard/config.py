@@ -231,8 +231,8 @@ def finding(view):
     return f"**מה מצאנו** (1999–2023, בלי קורונה, בלי קשר למסננים): {FINDINGS[view]}"
 
 
-SIDEBAR_PX = 280              # the filters panel on windows under WIDE_PX; from there on it takes 7/30 of the window
-WIDE_PX = 1250
+SIDEBAR_PX = 280              # the filters panel on windows under WIDE_PX; from there on it takes a third of the window
+WIDE_PX = 1360
 BANNER_KEY = "banner"         # key of the dark band behind the page pills and the page title
 BANNER = "#1f2d3d"            # near-neutral, so it does not read as one of the data colours
 CARD_KEY = "key_year"         # start of the keys of the extreme-year cards (view 1)
@@ -281,11 +281,11 @@ RTL_CSS = f"""<style>
 [data-testid="stMultiSelect"] [data-tag] > button {{padding-left: 0; padding-right: 8px;}}
 /* the filters: a fixed, narrow panel on the right (no drag-to-resize), with small controls */
 [data-testid="stAppViewContainer"] {{flex-direction: row-reverse;}}
-/* filters take 30% less than a third of the window. Narrow windows, where a third leaves the page too little room, keep SIDEBAR_PX.
+/* filters take a third of the window. Narrow windows, where a third leaves the page too little room, keep SIDEBAR_PX.
    A closed panel is marked data-collapsed, in older Streamlit aria-expanded="false" */
 [data-testid="stSidebar"]:not([aria-expanded="false"], [data-collapsed="true"]) {{--filters: {SIDEBAR_PX}px;
   width: var(--filters) !important; min-width: var(--filters) !important; max-width: var(--filters) !important;}}
-@media (min-width: {WIDE_PX}px) {{[data-testid="stSidebar"]:not([aria-expanded="false"], [data-collapsed="true"]) {{--filters: calc(100vw * 7 / 30);}}}}
+@media (min-width: {WIDE_PX}px) {{[data-testid="stSidebar"]:not([aria-expanded="false"], [data-collapsed="true"]) {{--filters: calc(100vw / 3);}}}}
 [data-testid="stSidebar"] div[style*="col-resize"] {{display: none !important;}}
 /* ... so its open/close arrows sit on the right and point the other way */
 [data-testid="stToolbar"] > div:has([data-testid="stExpandSidebarButton"]) {{flex-direction: row-reverse;}}

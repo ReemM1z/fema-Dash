@@ -89,7 +89,6 @@ def test_damage_bars_use_a_square_root_axis_and_labels_the_season_colours(t):
     assert re.findall(r'class="months" style="color:(#\w+)"', html) == [config.SEASON_COLORS[s] for s in S.SEASONS]
     height, total = {m: float(h) for m, h in zip(months, bars)}, wide.sum(axis=1)
     assert height[9] / height[7] == pytest.approx(np.sqrt(total[9] / total[7]), rel=1e-3)
-    assert S.SCALE_NOTE in html                                          # the reader is told about the scale
 
 
 @pytest.mark.parametrize("top", [1.0, 3e4, 7.3e6, 2e8, 1.2e10, 1.74e11])

@@ -29,7 +29,6 @@ FADED = 0.4          # opacity of a row's bars outside its peak season, and of m
 # rows run by peak season, so the peaks make a diagonal; the two types without a clear season are last
 ROW_ORDER = ["Winter", "Flood", "Fire", "Hurricane/Tropical", "Severe Storm", "Geologic", "Biological", "Other"]
 X_TITLES = ["חלק מההכרזות של אותו סוג אסון (%)", "חודש תחילת האירוע"]
-SCALE_NOTE = "הגובה לפי שורש ריבועי, כדי שיראו גם את החודשים הקטנים: עמודה גבוהה פי 2 היא נזק גדול פי 4."
 TITLES = ["חלק ההכרזות של כל סוג אסון בכל עונה", "סכום הנזק המוערך לפי חודש, כל השנים שנבחרו יחד"]
 
 # "\\$": two bare dollar signs in one markdown string render as LaTeX
@@ -174,7 +173,6 @@ DAMAGE_CSS = """<style>
 .dmg .col{display:flex;flex-direction:column-reverse;align-items:center;height:100%}
 .dmg .bar{flex:none;height:var(--h);transition:height .8s cubic-bezier(.65,0,.35,1)}
 .dmg .bar{width:62%;background:""" + NAVY + """;border-radius:8px 8px 0 0;position:relative}
-.dmg .note{direction:rtl;color:#4d4d4d;margin:2px 0 10px}
 .dmg .stack{position:relative;width:100%;height:18px}.dmg .stack span{position:absolute;inset:0;text-align:center}
 .dmg .bars .stack span{text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 4px #fff}   /* over the grid lines */
 .dmg .axis{border-right:1px solid #94a3b8}
@@ -300,7 +298,7 @@ def damage_html(states, md, years, hurricanes, sept11):
             f'<div class="text">{_variants({s: f"<h3>{titles[s]}</h3><p>{_html(texts[s])}</p>" for s in STATES}, "div")}</div>'
             f'<div class="text">{_variants({s: _html(conclusion(totals, s, hurricanes, sept11)) for s in STATES}, "p")}</div>'
             f'<div class="switches">{switch("h", "כולל הוריקנים", hurricanes)}{switch("s", "כולל 11 בספטמבר", sept11)}</div>'
-            f'<div class="card"><strong>{TITLES[1]}</strong><div class="note">{SCALE_NOTE}</div>'
+            f'<div class="card"><strong>{TITLES[1]}</strong>'
             f'<div class="plot"><div class="axis">{axis}</div>{seasons}</div><div class="xt">{X_TITLES[1]}</div></div>'
             f'<div class="text">{_variants(summaries, "p")}</div></div>')
 

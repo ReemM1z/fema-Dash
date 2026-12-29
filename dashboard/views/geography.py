@@ -248,7 +248,7 @@ def ratio_bars_figure(ss, n=TOP_STATES, focus=None):
                                     showlegend=False), hoverlabel_align="right")
     style_axes(fig)
     reach = max(top.ratioVsMedian.abs().max() * 100 if len(top) else 0, 1) * 1.45    # symmetric: the median in the middle
-    fig.update_xaxes(showticklabels=False, showgrid=False, range=[-reach, reach])
+    fig.update_xaxes(showticklabels=False, showgrid=False, range=[-reach * 1.15, reach * 1.15])   # room for the labels in a narrow column
     # the axis title as a note on the right edge: centred under these short bars it would run off the chart
     fig.add_annotation(text=_rtl(f"נקודות אחוז מהחציון ({_pct(median)})"), x=1, xref="paper", xanchor="right", y=0,
                        yref="paper", yanchor="top", yshift=-10, showarrow=False, font=dict(size=15, color=INK))
@@ -285,7 +285,7 @@ def state_bars_figure(ss, n=TOP_STATES, focus=None):
                                     showlegend=False), hoverlabel_align="right")
     style_axes(fig)
     fig.update_xaxes(showticklabels=False, showgrid=False, title_text=_rtl("מימון פדרלי (דולרים)"),
-                     range=[0, (top.federal.max() if len(top) else 1) * 1.32])   # room for the larger labels
+                     range=[0, (top.federal.max() if len(top) else 1) * 1.6])   # room for the labels, also in a narrow column
     fig.update_yaxes(showgrid=False, ticks="", tickfont=dict(color=INK, size=14), title_text="מדינה או טריטוריה")
     return fig
 
