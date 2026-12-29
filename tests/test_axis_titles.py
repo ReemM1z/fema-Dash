@@ -14,14 +14,13 @@ def test_every_axis_is_named():
     t, f = D.load_tables(), D.Filters()
     lines = trends.timeline_figure(D.yearly_declarations(t, f), D.yearly_money(t, f), f.years)
     circles = damage_types.damage_figure(D.damage_by_year_group(t, f))
-    seasons, months = seasonality.season_figure(D.monthly_declaration_share(t, f)), seasonality.damage_figure(D.monthly_damage(t, f))
+    seasons = seasonality.season_figure(D.monthly_declaration_share(t, f))
     detail = seasonality.detail_figure(D.season_declarations(t, f), "Flood")
     bars = geography.state_bars_figure(D.state_stats(t, f))
     assert all(titles(lines, "xaxis", "xaxis2", "xaxis3", "yaxis", "yaxis2", "yaxis3"))
-    assert all(titles(circles, "xaxis", "yaxis") + titles(bars, "xaxis", "yaxis") + titles(seasons, "yaxis") + titles(months, "yaxis")
+    assert all(titles(circles, "xaxis", "yaxis") + titles(bars, "xaxis", "yaxis") + titles(seasons, "yaxis")
                + titles(detail, "xaxis", "xaxis2", "yaxis2"))
-    for fig, text in zip((seasons, months), seasonality.X_TITLES):      # one x title for the four columns
-        assert any(text in a.text for a in fig.layout.annotations)
+    assert any(seasonality.X_TITLES[0] in a.text for a in seasons.layout.annotations)     # one x title for the four columns
     assert bars.layout.xaxis.visible is not False
-    for fig in (trends.panel_figure(lines, (1,), 300), circles, seasons, months, detail, bars):
+    for fig in (trends.panel_figure(lines, (1,), 300), circles, seasons, detail, bars):
         assert fig.layout.margin.b >= 45

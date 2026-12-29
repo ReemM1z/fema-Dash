@@ -216,7 +216,7 @@ def finding(view):
     return f"**מה מצאנו** (1999–2023, בלי קורונה, בלי קשר למסננים): {FINDINGS[view]}"
 
 
-SIDEBAR_PX = 280              # the filters panel on windows under WIDE_PX; from there on it takes a third
+SIDEBAR_PX = 280              # the filters panel on windows under WIDE_PX; from there on it takes 7/30 of the window
 WIDE_PX = 1250
 BANNER_KEY = "banner"         # key of the dark band behind the page pills and the page title
 BANNER = "#1f2d3d"            # near-neutral, so it does not read as one of the data colours
@@ -266,11 +266,11 @@ RTL_CSS = f"""<style>
 [data-testid="stMultiSelect"] [data-tag] > button {{padding-left: 0; padding-right: 8px;}}
 /* the filters: a fixed, narrow panel on the right (no drag-to-resize), with small controls */
 [data-testid="stAppViewContainer"] {{flex-direction: row-reverse;}}
-/* filters : page = 1 : 2 of the window. Narrow windows, where a third leaves the page too little room, keep SIDEBAR_PX.
+/* filters take 30% less than a third of the window. Narrow windows, where a third leaves the page too little room, keep SIDEBAR_PX.
    A closed panel is marked data-collapsed, in older Streamlit aria-expanded="false" */
 [data-testid="stSidebar"]:not([aria-expanded="false"], [data-collapsed="true"]) {{--filters: {SIDEBAR_PX}px;
   width: var(--filters) !important; min-width: var(--filters) !important; max-width: var(--filters) !important;}}
-@media (min-width: {WIDE_PX}px) {{[data-testid="stSidebar"]:not([aria-expanded="false"], [data-collapsed="true"]) {{--filters: calc(100vw / 3);}}}}
+@media (min-width: {WIDE_PX}px) {{[data-testid="stSidebar"]:not([aria-expanded="false"], [data-collapsed="true"]) {{--filters: calc(100vw * 7 / 30);}}}}
 [data-testid="stSidebar"] div[style*="col-resize"] {{display: none !important;}}
 /* ... so its open/close arrows sit on the right and point the other way */
 [data-testid="stToolbar"] > div:has([data-testid="stExpandSidebarButton"]) {{flex-direction: row-reverse;}}
@@ -293,14 +293,11 @@ RTL_CSS = f"""<style>
 [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {{font-size: .95rem; color: #4d4d4d; opacity: 1;}}
 /* the page menu: a row of rounded pills at the top of every page, the open page in white */
 [data-testid="stButtonGroup"] {{direction: rtl;}}
-/* the opening page in a row of its own, at the top right, above the four pages that it leads to */
-.st-key-{NAV_KEY} [data-testid="stButtonGroup"] > div {{display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem .4rem;}}
-.st-key-{NAV_KEY} [data-testid="stButtonGroup"] > div > :first-child {{grid-column: 1 / -1; justify-self: start; width: calc(25% - .3rem);}}
-@media (max-width: {WIDE_PX - 1}px) {{
-  .st-key-{NAV_KEY} [data-testid="stButtonGroup"] > div {{grid-template-columns: repeat(2, minmax(0, 1fr));}}
-  .st-key-{NAV_KEY} [data-testid="stButtonGroup"] > div > :first-child {{width: calc(50% - .2rem);}}
-}}
-.st-key-{NAV_KEY} button {{border-radius: 999px !important; padding: .35rem 1.05rem; font-size: 1rem;}}
+/* the five pages in one low row; only a phone-wide window wraps them */
+.st-key-{NAV_KEY} [data-testid="stButtonGroup"] > div {{display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .35rem;}}
+@media (max-width: 700px) {{.st-key-{NAV_KEY} [data-testid="stButtonGroup"] > div {{grid-template-columns: repeat(2, minmax(0, 1fr));}}}}
+.st-key-{NAV_KEY} button {{border-radius: 999px !important; padding: .1rem .4rem; min-height: 1.7rem;}}
+.st-key-{NAV_KEY} button p {{font-size: .85rem; white-space: nowrap;}}
 [data-testid="stPageLink"] p {{font-weight: 600;}}
 /* opening-page cards: the title starts at the text's right edge (undo the link's side padding), equal heights */
 [data-testid="stPageLink"] a {{position: relative; right: -.5rem;}}
@@ -315,11 +312,13 @@ RTL_CSS = f"""<style>
 :is([data-testid="stAppViewBlockContainer"], [data-testid="stMainBlockContainer"]) h2 {{font-size: 1.75rem;}}
 :is([data-testid="stAppViewBlockContainer"], [data-testid="stMainBlockContainer"]) h3 {{font-size: 1.3rem;}}
 /* the dark band: Streamlit's top bar and the banner under it, stretched to the full width by a clipped shadow */
-[data-testid="stHeader"] {{background: {BANNER};}}
+[data-testid="stHeader"] {{background: {BANNER}; height: 2.25rem; min-height: 2.25rem;}}
 [data-testid="stHeader"] :is(button, a, span, svg) {{color: {SURFACE} !important;}}
-[data-testid="stMainBlockContainer"] {{padding: 3.75rem 2.5rem 5rem;}}   /* narrow sides: the page has two thirds of the window */
-.st-key-{BANNER_KEY} {{background: {BANNER}; padding: 0 0 1.25rem; box-shadow: 0 0 0 100vmax {BANNER}; clip-path: inset(-4rem -100vmax 0);}}
+[data-testid="stMainBlockContainer"] {{padding: 2.25rem 2.5rem 5rem;}}   /* narrow sides: the page has two thirds of the window */
+.st-key-{BANNER_KEY} {{background: {BANNER}; padding: 0 0 .25rem; gap: .25rem; box-shadow: 0 0 0 100vmax {BANNER}; clip-path: inset(-4rem -100vmax 0);}}
 .st-key-{BANNER_KEY} :is(h1, h2) {{color: {SURFACE};}}
+.st-key-{BANNER_KEY} [data-testid="stHeading"] :is(h1, h2) {{font-size: 1.35rem; padding: .2rem 0;}}   /* a low band */
+.st-key-{BANNER_KEY} [data-testid="stHeading"] [data-testid="stMarkdownContainer"] {{margin-bottom: 0;}}
 .st-key-{NAV_KEY} button {{background: transparent; border-color: #8fa0b3; color: {SURFACE};}}
 .st-key-{NAV_KEY} button:hover {{background: #34465a;}}
 /* the open page: Streamlit marks it with data-selected, versions before that with the test id */

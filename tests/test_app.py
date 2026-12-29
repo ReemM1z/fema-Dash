@@ -65,7 +65,7 @@ def test_defaults_and_kpis(at):
     assert metric(at, "מימון פדרלי") == C.fmt_money(k["federal"])
     assert metric(at, "שיעור") == f"{k['federal_share']:.0%}"
     assert not any(m.label.endswith("*") for m in at.metric)  # 1999-2023 has no incomplete years
-    assert "1999–2023" in kpi_note(at) and "בלי קורונה" in kpi_note(at) and f"דולרים של {C.CPI_BASE_YEAR}" in kpi_note(at)
+    assert "1999–2023" in kpi_note(at) and "בלי קורונה" in kpi_note(at) and f"מחירי {C.CPI_BASE_YEAR}" in kpi_note(at)
 
 
 def test_covid_toggle_adds_declarations(at):
@@ -207,7 +207,7 @@ def test_full_app_runs(state, page, open_page):
     assert not at.exception, [e.value for e in at.exception]
     if not state:
         assert len(at.get("plotly_chart")) == CHARTS[page]
-        assert len(at.metric) == 4
+        assert len(at.metric) == (4 if page == "home" else 0)    # the KPI row is on the opening page only
         titles = [x.value for x in at.main.header]
         assert titles == ([] if page == "home" else [C.PAGE_TITLES[page]])
         assert [x.value[:6] for x in at.title] == (["אסונות"] if page == "home" else [])

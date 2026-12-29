@@ -1,34 +1,50 @@
 """View 3 - seasonality (T4, T5): two charts with one column per season. Top, interactive: share of each disaster type's
-declarations in the season; a click on a bar (or the box above it) opens the details of that type: its months, and its
+declarations in the season; a click on a row opens, below, the details of that type: its months, and its
 states or, for "Other", the events inside it. Bottom: damage in the season's three months. (Report 3.6: replaced the month heatmap of 3A, whose January-December
 axis cut the winter in two.)"""
+import math
+import re
+from dataclasses import replace
 from functools import partial
 
+import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 from plotly.subplots import make_subplots
 
 from dashboard.config import (AXIS, FUNDING_INCOMPLETE_FROM, GROUP_COLORS, GROUP_LABELS, INK, INK_2, MONEY_FROM, MONTHS_HE,
-                              PARTIAL_YEAR, SEASON_COLORS, SURFACE, TREND_DAMAGE, base_layout, finding, fmt_money, style_axes)
-from dashboard.data import monthly_damage, monthly_declaration_share, season_declarations
+                              PARTIAL_YEAR, SEASON_COLORS, SURFACE, base_layout, fmt_money, style_axes)
+from dashboard.data import apply_dims, monthly_damage, monthly_declaration_share, season_declarations
 from dashboard.views.geography import STATE_NAMES
 
 MONTHS_FULL = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני",
                "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"]
 SEASONS = {"חורף": [12, 1, 2], "אביב": [3, 4, 5], "קיץ": [6, 7, 8], "סתיו": [9, 10, 11]}   # meteorological seasons
 SEASON_OF = {m: s for s, months in SEASONS.items() for m in months}
-ROW_PX, BAR_PX = 38, 160
+ROW_PX, BAR_PX = 68, 160
 MARGIN_L = 172       # the same on both charts, so a season's column sits at the same place in both
 PERCENT_PX = 12      # the percentages stay quiet beside the bars
-FADED = 0.25         # opacity of the bars that are not picked
+NAVY = "#1e3a5f"     # the money section's one colour
+FADED = 0.4          # opacity of a row's bars outside its peak season, and of months outside the picked season
+# rows run by peak season, so the peaks make a diagonal; the two types without a clear season are last
+ROW_ORDER = ["Winter", "Flood", "Fire", "Hurricane/Tropical", "Severe Storm", "Geologic", "Biological", "Other"]
 X_TITLES = ["חלק מההכרזות של אותו סוג אסון (%)", "חודש תחילת האירוע"]
-TITLES = ["חלק ההכרזות של כל סוג אסון בכל עונה", "חלק מהנזק המוערך לפי חודש"]
+TITLES = ["חלק ההכרזות של כל סוג אסון בכל עונה", "סכום הנזק המוערך לפי חודש, כל השנים שנבחרו יחד"]
 
-EXPLAIN_TYPES = ("כל שורה היא סוג אסון, והיא מתחלקת בין ארבע העונות (סך השורה 100%) לפי חודש תחילת האירוע. "
-                 "**לחיצה על עמודה פותחת פירוט** של סוג האסון באותה עונה; לחיצה נוספת סוגרת אותו.")
-EXPLAIN_DAMAGE = ("**למה ספטמבר?** זה שיא עונת ההוריקנים: 90% מהנזק של ספטמבר הוא מהוריקנים, ו-72% ממנו משנה אחת, 2017, "
-                  "שבה פגעו מריה ואירמה. זה מתחבר לגרף העליון: 96% מהכרזות ההוריקנים הן בקיץ ובסתיו. "
-                  "גם אוגוסט ואוקטובר בולטים בגלל הוריקן אחד בכל חודש: קתרינה (2005) וסנדי (2012). המספרים בפסקה הם ל-1999–2023 ולא משתנים עם המסננים.")
+# "\\$": two bare dollar signs in one markdown string render as LaTeX
+INTRO = ("**הנזק המוערך מתרכז בסוף הקיץ, בגלל ההוריקנים.** אסונות שהתחילו באוגוסט–אוקטובר גרמו נזק של \\$257.8B "
+         "מתוך \\$318.9B.")
+DATA_NOTE = "הנתונים: 1999–2023, בלי קורונה, מותאמים לאינפלציה (מחירי 2025)."
+EXPLAIN_TYPES = ("**שלג וקרח בחורף, שיטפונות באביב, שריפות בקיץ.** 81% מהכרזות השלג והקרח הגיעו בדצמבר–פברואר, 47% "
+                 "מהשיטפונות במרץ–מאי, ו-51% מהשריפות ביוני–אוגוסט.")
+HOW_TO_READ = "**לחיצה על שורה** פותחת את הפירוט שלה בגרף שמתחת. כל שורה היא 100% מההכרזות של אותו סוג."
+EXPLAIN_DAMAGE = ("**בגלל ההוריקנים.** הם אחראים ל-\\$130.2B מתוך \\$145.2B של ספטמבר, סכום כל חודשי ספטמבר ב-1999–2023. "
+                  "\\$105.1B ממנו נגרמו בשנה אחת, 2017, עם מריה ואירמה. **כבו את המתג** כדי לראות את השנה בלעדיהם.")
+EXPLAIN_NO_HURRICANES = ("**הפער בין החודשים כמעט נעלם.** בלי הוריקנים נשארים \\$85.5B מתוך \\$318.9B. ספטמבר עדיין "
+                         "מוביל, בעיקר בגלל פיגועי 11 בספטמבר: \\$9.3B מתוך \\$15.0B. **כבו גם אותם** במתג שליד.")
+EXPLAIN_NO_OUTLIERS = ("**דצמבר הוא החודש עם הכי הרבה נזק מוערך בממוצע:** כ-\\$0.4B בשנה, \\$10.1B ב-1999–2023. זה לא בגלל "
+                       "אירוע אחד: גם בלי השנה הגדולה ביותר שלו, 2007, הוא נשאר ראשון.")
+EXPLAIN_NO_SEPT11 = ("**בגלל ההוריקנים.** בלי פיגועי 11 בספטמבר (\\$9.3B) הם כמעט כל ספטמבר: \\$130.2B מתוך \\$135.9B.")
 # Words in FEMA's titles of "Other" declarations -> the kind of event. The first match wins.
 OTHER_KINDS = [
     (("SARGASSUM", "WATER CRISIS", "WATER MAIN", "SEAWATER", "CONTAMINATED WATER", "WATER CONTAMINATION", "LEAD AND COPPER",
@@ -51,16 +67,15 @@ def rtl(text):
     return "<br>".join(f"‫{line}‬" for line in text.split("<br>"))
 
 
-def by_name(groups):
-    """The groups by their Hebrew name; "Other" is a mix of rare types, so it is always last."""
-    return sorted(groups, key=lambda g: (g == "Other", GROUP_LABELS[g]))
+def by_season(groups):
+    return sorted(groups, key=ROW_ORDER.index)
 
 
 def season_share(ms):
     """monthly_declaration_share -> (share, nDeclarations), each disasterGroup x season."""
     season = ms.month.map(SEASON_OF)
     wide = ms.groupby(["disasterGroup", season])[["share", "nDeclarations"]].sum().unstack()
-    groups = by_name(wide.index)
+    groups = by_season(wide.index)
     return wide.share.loc[groups, list(SEASONS)], wide.nDeclarations.loc[groups, list(SEASONS)]
 
 
@@ -90,58 +105,186 @@ def _finish(fig, height, top, bottom, **layout):
 
 
 def season_figure(ms, group=None, season=None):
-    """ms = monthly_declaration_share (non-empty) -> bars per type in four season columns, types by name. A click on a
-    bar picks its type and season (customdata[2:]); the picked bars keep their colour and the others fade."""
-    share, count = season_share(ms)
-    total = count.sum(axis=1)
+    """ms = monthly_declaration_share (non-empty) -> one row per type, with a small bar per season (height = share of the
+    type's declarations). Each cell is covered by a clear bar, so a click anywhere on a row picks it (customdata)."""
+    share, _ = season_share(ms)
+    n = len(share)
+    base = [n - 1 - i for i in range(n)]                   # first row on top
     fig = make_subplots(rows=1, cols=4, shared_yaxes=True, horizontal_spacing=0.02)
     for col, name in enumerate(SEASONS, 1):
         s = share[name]
-        picked = [group is None or (g == group and season in (None, name)) for g in s.index]
         fig.add_trace(go.Bar(
-            x=s, y=[rtl(GROUP_LABELS[g]) for g in s.index], orientation="h", width=0.6, showlegend=False,
-            marker=dict(color=[GROUP_COLORS[g] for g in s.index], cornerradius=4, opacity=[1 if p else FADED for p in picked]),
-            selected=dict(marker=dict(opacity=1)), unselected=dict(marker=dict(opacity=1)),   # the fading does the emphasis
-            text=[f"{v:.0%}" for v in s],
-            textposition="outside", cliponaxis=False, constraintext="none", textfont=dict(color=INK_2, size=PERCENT_PX),
-            customdata=list(zip(count[name], total, s.index, [name] * len(s))),
-            hovertemplate=rtl(f"<b>%{{y}}</b><br>עונה: {name}<br>חלק מההכרזות של הסוג: %{{x:.1%}}"
-                              "<br>הכרזות בעונה: %{customdata[0]:,} מתוך %{customdata[1]:,}<br>לחיצה מציגה פירוט")
+            x=[0] * n, y=s * 0.7, base=base, width=0.5, showlegend=False, hoverinfo="skip",
+            marker=dict(color=[GROUP_COLORS[g] for g in s.index], cornerradius=4,
+                        opacity=[1 if share.loc[g].max() == v else FADED for g, v in s.items()]),
+            text=[f"{v:.0%}" for v in s], textposition="outside", cliponaxis=False, constraintext="none",
+            textfont=dict(color=INK_2, size=PERCENT_PX)), row=1, col=col)
+        fig.add_trace(go.Bar(
+            x=[0] * n, y=[0.98] * n, base=base, width=1, showlegend=False,
+            marker=dict(color=["rgba(31,45,61,0.14)" if (g, name) == (group, season) else
+                               "rgba(31,45,61,0.07)" if g == group else "rgba(0,0,0,0)" for g in s.index]),
+            selected=dict(marker=dict(opacity=1)), unselected=dict(marker=dict(opacity=1)),   # no dimming on click
+            customdata=[[g, name, GROUP_LABELS[g], f"{v:.0%}"] for g, v in s.items()],
+            hovertemplate=rtl(f"<b>%{{customdata[2]}}</b><br>{name}: %{{customdata[3]}} מההכרזות<br>לחיצה מציגה פירוט")
             + "<extra></extra>"), row=1, col=col)
         fig.add_annotation(text=_season_title(name), x=0.5, xref=f"x{col if col > 1 else ''} domain", y=1, yref="paper",
                            yanchor="bottom", showarrow=False, font=dict(size=15))
-    _chart_title(fig, TITLES[0], 48)
-    _x_title(fig, X_TITLES[0], -6)
-    _finish(fig, ROW_PX * len(share), 82, 45)
-    fig.update_xaxes(range=[0, share.max(axis=None) * 1.25], showgrid=False, showticklabels=False)   # room for the labels
-    fig.update_yaxes(autorange="reversed", showgrid=False, showline=True, ticks="", tickfont_color=INK, automargin=False)
+    _chart_title(fig, TITLES[0], 44)
+    _x_title(fig, X_TITLES[0], -4)
+    _finish(fig, ROW_PX * n, 78, 45, barmode="overlay")
+    fig.update_xaxes(range=[-0.5, 0.5], showgrid=False, showticklabels=False, zeroline=False)
+    fig.update_yaxes(range=[0, n], tickvals=[b + 0.4 for b in base], ticktext=[rtl(GROUP_LABELS[g]) for g in share.index],
+                     showgrid=False, zeroline=False, ticks="", tickfont_color=INK, automargin=False)
     fig.update_yaxes(title=dict(text="סוג האסון", standoff=0), row=1, col=1)
+    for b in base:                                          # the baseline of each row
+        fig.add_hline(y=b, line=dict(color=AXIS, width=1))
     return fig
 
 
-def damage_figure(md):
-    """md = monthly_damage -> the damage of each season's three months, all in the colour that damage has on view 1. The
-    months carry their season's colour, as in season_figure above."""
-    fig = make_subplots(rows=1, cols=4, shared_yaxes=True, horizontal_spacing=0.02)
-    for col, (season, months) in enumerate(SEASONS.items(), 1):
-        d = md.set_index("month").loc[months]
-        fig.add_trace(go.Bar(
-            x=[MONTHS_HE[m - 1] for m in months], y=d.share, width=0.5, showlegend=False,
-            marker=dict(color=TREND_DAMAGE, cornerradius=4), text=[f"{v:.0%}" for v in d.share],
-            textposition="outside", cliponaxis=False, constraintext="none", textfont=dict(color=INK_2, size=PERCENT_PX),
-            customdata=[fmt_money(v) for v in d.damage],
-            hovertemplate=rtl("<b>%{x}</b><br>חלק מהנזק המוערך: %{y:.1%}<br>נזק מוערך: %{customdata}") + "<extra></extra>"),
-            row=1, col=col)
-        fig.update_xaxes(title=dict(text=rtl(f"{season}: {d.share.sum():.0%} מהנזק המוערך"),
-                                    font=dict(size=13, color=SEASON_COLORS[season])), row=1, col=col)
-    _chart_title(fig, TITLES[1], 14)
-    _x_title(fig, X_TITLES[1], -52)
-    _finish(fig, BAR_PX, 45, 82)
-    for col, season in enumerate(SEASONS, 1):
-        fig.update_xaxes(showline=True, showgrid=False, ticks="", tickfont_color=SEASON_COLORS[season], row=1, col=col)
-    fig.update_yaxes(tickformat=".0%", nticks=4, range=[min(0, md.share.min()), md.share.max() * 1.2], automargin=False)
-    fig.update_yaxes(title_text="חלק מהנזק המוערך", row=1, col=1)
-    return fig
+def damage_by_group(t, f):
+    """Damage per month (rows) and disaster type (columns), largest type first; types without damage are left out."""
+    wide = pd.DataFrame({g: monthly_damage(t, replace(f, groups=(g,))).set_index("month").damage for g in f.groups},
+                        index=pd.RangeIndex(1, 13, name="month"))
+    total = wide.sum()
+    return wide[total[total > 0].sort_values(ascending=False).index]
+
+
+def sept11_damage(t, f):
+    """Damage of the September 11 attacks per type; FEMA files them as Fire (NY, NJ) and Other (VA)."""
+    d = apply_dims(t["pa_year_month"], f)
+    d = d[d.year.between(*f.years) & (d.year == 2001) & (d.month == 9) & d.disasterGroup.isin(["Fire", "Other"])]
+    return d.groupby("disasterGroup").damage.sum()
+
+
+# The money section is one HTML block and its switches are CSS only: Streamlit redraws a Plotly chart from scratch on
+# every rerun, so the bars could not glide. State "10" = hurricanes in, 9/11 out.
+STATES = ("11", "10", "01", "00")
+DAMAGE_CSS = """<style>
+.dmg{direction:rtl;text-align:right}.dmg h3{font-size:1.5rem;margin:.6rem 0}.dmg p{margin:0 0 1rem}
+.dmg .switches{display:flex;gap:28px;margin-bottom:12px}
+.dmg label{display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600}
+.dmg input{appearance:none;width:46px;height:26px;border-radius:99px;background:#cbd5e1;position:relative;cursor:pointer;margin:0;transition:background .3s}
+.dmg input::after{content:"";position:absolute;width:20px;height:20px;top:3px;right:23px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:right .3s}
+.dmg input:checked{background:""" + NAVY + """}.dmg input:checked::after{right:3px}
+.dmg .card{background:#fff;border-radius:10px;padding:14px 16px;margin-bottom:12px;font-size:13px}
+.dmg .plot{direction:ltr;display:grid;grid-template-columns:52px repeat(4,1fr);gap:14px}
+.dmg .axis,.dmg .bars{height:260px;position:relative}
+.dmg .bars{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;border-bottom:1px solid #cbd5e1}
+.dmg .col{display:flex;flex-direction:column-reverse;align-items:center;height:100%}
+.dmg .bar{flex:none;height:var(--h);transition:height .8s cubic-bezier(.65,0,.35,1)}
+.dmg .bar{width:62%;background:""" + NAVY + """;border-radius:8px 8px 0 0}
+.dmg .stack{position:relative;width:100%;height:18px}.dmg .stack span{position:absolute;inset:0;text-align:center}
+.dmg .axis span{position:absolute;right:0;transform:translateY(50%)}
+.dmg .months{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;padding-top:4px}
+.dmg .v{opacity:0;visibility:hidden;transition:opacity .5s}
+.dmg .text{display:grid}.dmg .text>.v{grid-area:1/1}
+.dmg .xt{direction:rtl;text-align:center;margin-top:8px}
+""" + "".join(
+    f'.dmg:has(.h{"" if h == "1" else ":not"}{":checked" if h == "1" else "(:checked)"})'
+    f':has(.s{":checked" if s == "1" else ":not(:checked)"}) {rule}'
+    for h, s in STATES
+    for rule in (f".bar{{--h:var(--s{h}{s})}}", f".v{h}{s}{{opacity:1;visibility:visible}}")) + "</style>"
+
+
+def _html(markdown):
+    """The few marks the page's sentences use: bold and an escaped dollar."""
+    return re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", markdown.replace("\\$", "$"))
+
+
+def damage_states(wide, attacks):
+    """Month x type damage per switch state."""
+    out = {}
+    for state in STATES:
+        shown = wide.copy()
+        if state[0] == "0" and "Hurricane/Tropical" in shown:
+            shown["Hurricane/Tropical"] = 0.0
+        if state[1] == "0":
+            for group, amount in attacks.items():
+                if group in shown:
+                    shown.loc[9, group] -= amount
+        out[state] = shown
+    return out
+
+
+def _variants(texts, tag="span"):
+    """One element per switch state; the CSS shows the current one."""
+    return "".join(f'<{tag} class="v v{state}">{texts[state]}</{tag}>' for state in STATES)
+
+
+def _nice_step(top):
+    """A round tick step giving 3 to 6 ticks under top."""
+    step = 10 ** math.floor(math.log10(top / 3))
+    return next(step * k for k in (1, 2, 5, 10) if top / (step * k) <= 6)
+
+
+def conclusion(totals, state, hurricanes, sept11):
+    """One sentence per switch state, from the data, so it also holds under any sidebar filter. totals = month totals
+    per state; hurricanes / sept11 = whether the filter has them at all (else their switch removes nothing)."""
+    if totals[state].sum() <= 0:
+        return ""
+    first, now = (MONTHS_FULL[totals[s].idxmax() - 1] for s in ("11", state))
+    removed = [name for name, off in (("ההוריקנים", hurricanes and state[0] == "0"),
+                                      ("11 בספטמבר", sept11 and state[1] == "0")) if off]
+    if not removed:
+        hint = " נסו לכבות את המתגים כדי לבדוק אם זה נשאר כך." if hurricanes or sept11 else ""
+        return f"**כלומר,** ממבט ראשוני {first} נראה החודש המסוכן ביותר.{hint}"
+    # "without unusual events" only once everything that can be removed is off
+    unusual = " ללא אירועים חריגים" if len(removed) == int(hurricanes) + int(sept11) else ""
+    after = "אחרי הורדת " + " ו-".join(removed)
+    if now == first:
+        return f"**כלומר,** גם {after}, **{now} נשאר החודש המסוכן בשנה**{unusual}."
+    return (f"**כלומר,** ממבט ראשוני {first} נראה החודש המסוכן ביותר, אך {after} רואים כי "
+            f"**{now} הוא החודש המסוכן בשנה**{unusual}.")
+
+
+def damage_html(states, md, years, hurricanes, sept11):
+    """The money section: heading, sentence, switches, stacked bars per month and the summary sentence."""
+    totals = {s: w.sum(axis=1) for s, w in states.items()}
+    peak = {s: max(t.max(), 1.0) * 1.12 for s, t in totals.items()}
+    money = {s: fmt_money(t[9]) for s, t in totals.items()}
+    titles = {s: f"ספטמבר לבדו: {money[s]} נזק מוערך בסך הכול" for s in ("11", "10")}
+    titles.update({"01": f"בלי הוריקנים ספטמבר יורד ל-{money['01']}", "00": f"בלי אירועים חריגים, {MONTHS_FULL[totals['00'].idxmax() - 1]} מוביל"})
+    texts = {"11": EXPLAIN_DAMAGE, "10": EXPLAIN_NO_SEPT11, "01": EXPLAIN_NO_HURRICANES, "00": EXPLAIN_NO_OUTLIERS}
+    summaries = {}
+    for s, t in totals.items():
+        d = md.assign(damage=t.to_numpy(), share=(t / t.sum()).fillna(0).to_numpy())
+        summaries[s] = _html(damage_summary(d, years)) if t.sum() > 0 else "אחרי ההחרגה אין נזק מוערך לבחירה הזו."
+
+    def switch(css, label, shown):    # a switch without data keeps its "on" box, hidden
+        hide = "" if shown else ' style="display:none"'
+        checked = "" if css == "h" and not shown else " checked"
+        return f'<label{hide}><input type="checkbox" class="{css}"{checked}>{label}</label>'
+
+    ticks = {}
+    for s, top in peak.items():
+        step = _nice_step(top / 1e9)
+        ticks[s] = "".join(f'<span style="bottom:{k * step * 1e9 / top:.2%}">${k * step:g}B</span>'
+                           for k in range(int(top / 1e9 // step) + 1))
+    seasons = ""
+    for season, months in SEASONS.items():
+        bars = ""
+        for m in months:
+            label = _variants({s: fmt_money(totals[s][m]) for s in STATES})
+            height = ";".join(f"--s{s}:{totals[s][m] / peak[s]:.3%}" for s in STATES)
+            bars += f'<div class="col"><div class="bar" style="{height}"></div><div class="stack">{label}</div></div>'
+        names = "".join(f"<span>{MONTHS_HE[m - 1]}</span>" for m in months)
+        total = _variants({s: f"{season}: {fmt_money(totals[s][months].sum())}" for s in STATES})
+        seasons += (f'<div><div class="bars">{bars}</div><div class="months" style="color:{NAVY}">{names}</div>'
+                    f'<div class="stack text" style="color:{NAVY}" dir="rtl">{total}</div></div>')
+    axis = "".join(f'<div class="v v{s}">{ticks[s]}</div>' for s in STATES)
+    return (DAMAGE_CSS + '<div class="dmg">'
+            f'<div class="text">{_variants({s: f"<h3>{titles[s]}</h3><p>{_html(texts[s])}</p>" for s in STATES}, "div")}</div>'
+            f'<div class="text">{_variants({s: _html(conclusion(totals, s, hurricanes, sept11)) for s in STATES}, "p")}</div>'
+            f'<div class="switches">{switch("h", "כולל הוריקנים", hurricanes)}{switch("s", "כולל 11 בספטמבר", sept11)}</div>'
+            f'<div class="card"><strong>{TITLES[1]}</strong>'
+            f'<div class="plot"><div class="axis">{axis}</div>{seasons}</div><div class="xt">{X_TITLES[1]}</div></div>'
+            f'<div class="text">{_variants(summaries, "p")}</div></div>')
+
+
+def _render_damage(t, f, md):
+    wide = damage_by_group(t, f)
+    attacks = sept11_damage(t, f)
+    st.html(damage_html(damage_states(wide, attacks), md, f.years, "Hurricane/Tropical" in wide, attacks.sum() > 0))
 
 
 # ---------- details of one type ----------
@@ -165,80 +308,83 @@ def other_summary(d):
     kinds = breakdown(d, "Other")
     if kinds.empty:
         return ""
-    listed = ", ".join(f"{kind} ({n})" for kind, n in kinds.items())
-    return (f"**מה זה \"אחר\"?** רק {kinds.sum():,} מתוך {len(d):,} ההכרזות: {listed}. זה אוסף של אירועים מסוגים שונים, "
-            "ולכן החלוקה של \"אחר\" לעונות היא לא דפוס עונתי.")
+    examples = " או ".join(kinds.index[:2])
+    return (f"**\"אחר\" הוא לא עונה.** רק {kinds.sum():,} מתוך {len(d):,} ההכרזות, אירועים שונים כמו {examples}, "
+            "ולכן אין בו דפוס עונתי.")
 
 
 def detail_figure(d, group, season=None):
-    """Right: the type's declarations per month, winter first, the picked season in full colour. Left: breakdown()."""
+    """Right: the type's declarations per month, winter first, the picked season in full colour. Left: breakdown().
+    Both are shares, as in season_figure."""
     months = [m for ms in SEASONS.values() for m in ms]
     count = d[d.disasterGroup == group].month.value_counts().reindex(months, fill_value=0)
-    parts = breakdown(d, group, season)[::-1]                 # largest on top
-    fig = make_subplots(rows=1, cols=2, column_widths=[0.36, 0.64], horizontal_spacing=0.08)
+    month_share = count / max(count.sum(), 1)
+    parts = breakdown(d, group, season, n=5)[::-1]            # largest on top
+    picked = d[(d.disasterGroup == group) & (d.month.map(SEASON_OF).eq(season) | (season is None))]
+    part_share = parts / max(len(picked), 1)
     color = GROUP_COLORS[group]
-    fig.add_trace(go.Bar(x=parts.to_numpy(), y=[rtl(k) for k in parts.index], orientation="h", width=0.6, showlegend=False,
-                         marker=dict(color=color, cornerradius=4), text=[f"{v:,}" for v in parts], textposition="outside",
-                         cliponaxis=False, constraintext="none", textfont=dict(color=INK), hoverinfo="skip"), row=1, col=1)
-    fig.add_trace(go.Bar(x=list(range(12)), y=count.to_numpy(), width=0.6, showlegend=False, textposition="outside",
+    fig = make_subplots(rows=1, cols=2, column_widths=[0.36, 0.64], horizontal_spacing=0.08)
+    fig.add_trace(go.Bar(x=part_share.to_numpy(), y=[rtl(k) for k in parts.index], orientation="h", width=0.6,
+                         showlegend=False, marker=dict(color=color, cornerradius=4), text=[f"{v:.0%}" for v in part_share],
+                         textposition="outside", cliponaxis=False, constraintext="none",
+                         textfont=dict(color=INK_2, size=PERCENT_PX), hoverinfo="skip"), row=1, col=1)
+    fig.add_trace(go.Bar(x=list(range(12)), y=month_share.to_numpy(), width=0.7, showlegend=False, textposition="outside",
                          marker=dict(color=color, cornerradius=4,
                                      opacity=[1 if season in (None, SEASON_OF[m]) else FADED for m in months]),
-                         text=[f"{v:,}" for v in count], cliponaxis=False, constraintext="none", textfont=dict(color=INK),
-                         hoverinfo="skip"), row=1, col=2)
-    titles = ("אילו אירועים" if group == "Other" else "המדינות עם הכי הרבה הכרזות", "הכרזות לפי חודש תחילת האירוע")
+                         text=[f"{v:.0%}" if v >= 0.05 else "" for v in month_share], cliponaxis=False,
+                         constraintext="none", textfont=dict(color=INK_2, size=PERCENT_PX), hoverinfo="skip"), row=1, col=2)
+    where = "אילו אירועים" if group == "Other" else "המדינות המובילות"
+    titles = (where + (f" · {season}" if season else ""), "באיזה חודש")
     for i, title in enumerate(titles):
-        fig.add_annotation(text=rtl(title), showarrow=False, font=dict(size=15, color=INK), x=1, xanchor="right", y=1,
-                           xref=f"x{i + 1 if i else ''} domain", yref="paper", yanchor="bottom", yshift=14)
-    fig.update_layout(base_layout(height=max(34 * len(parts), 170) + 95, dragmode=False, margin=dict(l=10, r=10, t=45, b=50)))
+        fig.add_annotation(text=rtl(title), showarrow=False, font=dict(size=14, color=INK), x=1, xanchor="right", y=1,
+                           xref=f"x{i + 1 if i else ''} domain", yref="paper", yanchor="bottom", yshift=8)
+    fig.update_layout(base_layout(height=max(28 * len(parts), 140) + 85, dragmode=False,
+                                  margin=dict(l=10, r=10, t=35, b=50)))
     style_axes(fig)
-    fig.update_xaxes(range=[0, max(parts.max(), 1) * 1.2], showgrid=False, showticklabels=False, row=1, col=1,
-                     title_text="מספר ההכרזות")
+    fig.update_xaxes(range=[0, max(part_share.max(), 0.01) * 1.25] if len(parts) else [0, 1], showgrid=False,
+                     showticklabels=False, row=1, col=1, title_text="חלק מההכרזות")
     fig.update_yaxes(showgrid=False, ticks="", tickfont_color=INK, row=1, col=1)
     fig.update_xaxes(showgrid=False, tickvals=list(range(12)), row=1, col=2, title_text="חודש", ticktext=[
         f"<span style='color:{SEASON_COLORS[SEASON_OF[m]]}'>{MONTHS_HE[m - 1]}</span>" for m in months])
-    fig.update_yaxes(range=[0, max(count.max(), 1) * 1.2], nticks=4, title_text="מספר ההכרזות", row=1, col=2)
+    fig.update_yaxes(range=[0, max(month_share.max(), 0.01) * 1.2], showticklabels=False, showgrid=False,
+                     title_text="חלק מההכרזות", row=1, col=2)
     return fig
 
 
 def _pick_from_click(key):
-    """A click on a bar picks its type and season; a click on the picked bar clears the pick. The chart gets a new key, so
-    no stale Plotly selection is left (as in view 4)."""
+    """A click on a row picks its type and the season of the cell; a second click on that cell goes back to the whole
+    year. The chart gets a new key, so no stale Plotly selection is left (as in view 4)."""
     points = st.session_state[key]["selection"].get("points", [])
-    if points and points[0].get("customdata"):
-        picked = tuple(points[0]["customdata"][2:4])
-        same = picked == (st.session_state.get("season_type"), st.session_state.get("season_name"))
-        st.session_state["season_type"], st.session_state["season_name"] = (None, None) if same else picked
+    cell = next((p["customdata"] for p in points if p.get("customdata")), None)
+    if cell:
+        group, season = cell[0], cell[1]
+        same = (group, season) == (st.session_state.get("season_type"), st.session_state.get("season_name"))
+        st.session_state["season_type"], st.session_state["season_name"] = group, None if same else season
     st.session_state["season_click"] = st.session_state.get("season_click", 0) + 1
 
 
-def _clear_season():
-    """on_change of the type box: a type chosen there is shown for the whole year."""
-    st.session_state["season_name"] = None
-
-
 def _render_details(d, group, season):
-    of_type = d[d.disasterGroup == group]
-    n = int(of_type.month.map(SEASON_OF).eq(season).sum()) if season else len(of_type)
-    text = f"**{GROUP_LABELS[group]}, {season}:** {n:,} הכרזות, {n / len(of_type):.0%} מתוך {len(of_type):,}." if season else (
-        f"**{GROUP_LABELS[group]}, כל השנה:** {n:,} הכרזות.")
-    st.markdown(text)
-    if n:
-        st.plotly_chart(detail_figure(d, group, season), use_container_width=True, theme=None, key="season_detail_chart")
+    by = d[d.disasterGroup == group].month.map(SEASON_OF).value_counts(normalize=True)
+    shown = season or by.idxmax()                  # whole year: name the peak season
+    st.markdown(f"**{GROUP_LABELS[group]}:** {by.get(shown, 0):.0%} מההכרזות ב{shown}.")
+    st.plotly_chart(detail_figure(d, group, season), use_container_width=True, theme=None, key="season_detail_chart")
 
 
 def damage_summary(md, years):
-    """T5 in one sentence: the (up to) 3 months with the most damage and the share they hold together."""
+    """T5 in one sentence: the (up to) 3 months with the most damage and how much they hold together."""
     top = md[md.share > 0].nlargest(3, "share")
     names = [f"ב{MONTHS_FULL[m - 1]}" for m in top.month]
     months = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " ו" + names[-1]
     first = max(years[0], MONEY_FROM)   # money before MONEY_FROM is a few % coverage, so the sentence starts there
     period = f"בשנים {first}–{years[1]}" if first != years[1] else f"בשנת {first}"
-    alone = f"; {MONTHS_FULL[top.month.iloc[0] - 1]} לבדו: {top.share.iloc[0]:.0%}" if len(names) > 1 else ""
-    return f"**{top.share.sum():.0%} מהנזק המוערך** {period} נגרם באסונות שהתחילו {months}{alone}."
+    money = lambda v: fmt_money(v).replace("$", "\\$")
+    alone = f"; {MONTHS_FULL[top.month.iloc[0] - 1]} לבדו: {money(top.damage.iloc[0])}" if len(names) > 1 else ""
+    return f"**{money(top.damage.sum())} נזק מוערך** בסך הכול {period} נגרם באסונות שהתחילו {months}{alone}."
 
 
 def render(t, f):
-    st.markdown(finding("seasonality"))
+    st.markdown(INTRO)
+    st.markdown(DATA_NOTE)
     ms = monthly_declaration_share(t, f)
     if ms.empty:
         st.info("אין הכרזות שמתאימות למסננים שנבחרו. שנו את המסננים בסרגל הצד.")
@@ -261,25 +407,21 @@ def render(t, f):
     if notes:
         st.caption(" ".join(notes))
 
-    st.subheader("מתי בשנה פוגע כל סוג אסון?")
+    if has_money:
+        _render_damage(t, f, md)
+
+    st.subheader("לכל סוג אסון יש עונה משלו")
     st.markdown(EXPLAIN_TYPES)
+    st.markdown(HOW_TO_READ)
     d = season_declarations(t, f)
-    groups = by_name(set(d.disasterGroup))
-    if st.session_state.get("season_type") not in groups:      # nothing picked yet, or the filter hides the picked type
-        st.session_state["season_type"] = st.session_state["season_name"] = None
-    group = st.selectbox("פירוט של סוג אסון", groups, index=None, key="season_type", format_func=GROUP_LABELS.get,
-                         placeholder="לחצו על עמודה בגרף, או בחרו כאן", on_change=_clear_season)
-    season = st.session_state.get("season_name")
+    groups = by_season(set(d.disasterGroup))
+    if st.session_state.get("season_type") not in groups:      # first visit, or the filter hides the picked type
+        st.session_state["season_type"] = "Winter" if "Winter" in groups else groups[0]
+        st.session_state["season_name"] = None
+    group, season = st.session_state["season_type"], st.session_state.get("season_name")
     key = f"season_chart_{st.session_state.get('season_click', 0)}"
     st.plotly_chart(season_figure(ms, group, season), use_container_width=True, theme=None, key=key,
                     on_select=partial(_pick_from_click, key), selection_mode="points")
-    if group:
-        _render_details(d, group, season)
-    st.markdown(other_summary(d))
-
-    if has_money:
-        st.subheader("באיזה חודש נגרם הנזק המוערך?")
-        st.markdown(EXPLAIN_DAMAGE)
-        st.plotly_chart(damage_figure(md), use_container_width=True, theme=None, key="month_damage_chart")
-        st.markdown(damage_summary(md, f.years))
-
+    _render_details(d, group, season)
+    if group == "Other":
+        st.markdown(other_summary(d))

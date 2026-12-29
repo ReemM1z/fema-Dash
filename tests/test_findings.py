@@ -94,8 +94,11 @@ def test_september_note():
     m = m[m.year.between(*F.years)]
     by = lambda month, col: (lambda d: d.groupby(col).damage.sum() / d.damage.sum())(m[m.month == month])
     text = seasonality.EXPLAIN_DAMAGE
-    assert f"{pct(by(9, 'disasterGroup')['Hurricane/Tropical'])} מהנזק של ספטמבר" in text
-    assert by(9, "year").idxmax() == 2017 and f"{pct(by(9, 'year')[2017])} ממנו" in text
+    sep = m[m.month == 9]
+    for amount in (sep.damage.sum(), sep[sep.disasterGroup == "Hurricane/Tropical"].damage.sum(), sep[sep.year == 2017].damage.sum()):
+        assert C.fmt_money(amount).replace("$", "\\$") in text
+    assert by(9, "year").idxmax() == 2017 and "2017" in text
     assert by(8, "year").idxmax() == 2005 and by(10, "year").idxmax() == 2012
     share, _ = seasonality.season_share(D.monthly_declaration_share(T, F))
-    assert f"{pct(share.loc['Hurricane/Tropical', ['קיץ', 'סתיו']].sum())} מהכרזות ההוריקנים" in text
+    for group, season in (("Winter", "חורף"), ("Flood", "אביב"), ("Fire", "קיץ")):
+        assert pct(share.loc[group, season]) in seasonality.EXPLAIN_TYPES

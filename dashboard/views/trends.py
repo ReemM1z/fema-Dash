@@ -42,8 +42,7 @@ NOTE_FONT = dict(size=14, color=INK_2)
 
 INTRO = ("**לא בהכרח.** מספר ההכרזות עלה מ-14 בשנה בשנות ה-50 ל-124 בסביבות שנת 2000, ומאז נשאר בערך אותו דבר. "
          "הנזק המוערך, שיש עליו נתונים רק מ-1999, המשיך לגדול.")
-DATA_NOTE = (f"נתוני הכסף: 1999–2023, בלי קורונה, בדולרים של {C.CPI_BASE_YEAR}. "
-             "המספרים בטקסט לא משתנים עם המסננים.")
+DATA_NOTE = (f"נתוני הכסף: 1999–2023, בלי קורונה, מותאמים לאינפלציה (מחירי {C.CPI_BASE_YEAR}).")
 DECL_NOTE_ZOOM = ("**עד 1999 מספר ההכרזות זינק,** מ-14 בשנה בשנות ה-50 ל-124. כדי לראות את הזינוק, הפעילו את המתג "
                   "\"כל השנים\".")
 DECL_NOTE = ("**בשנות ה-50 היה רק סוג אחד של הכרזה, אסון גדול.** אחר כך נוספו חירום וסיוע בכיבוי שריפה, והם כשני שליש "
@@ -381,7 +380,7 @@ def render(t: dict, f: Filters) -> None:
     if decl.total.sum() == 0:
         st.info("אין הכרזות שמתאימות למסננים שנבחרו. שנו את המסננים בסרגל הצד.")
         return
-    unit = f"דולרים של {C.CPI_BASE_YEAR}" if f.real_dollars else "דולרים נומינליים"
+    unit = f"מחירי {C.CPI_BASE_YEAR}" if f.real_dollars else "דולרים נומינליים"
     st.session_state.setdefault("all_years", False)
     can_zoom = f.years != (FIRST_YEAR, LAST_YEAR)
     all_years = st.session_state["all_years"] and can_zoom

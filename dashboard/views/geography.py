@@ -292,7 +292,7 @@ def _no_money_reason(f):
 def render(t: dict, f: D.Filters) -> None:
     ss = D.state_stats(t, f)
     st.markdown(INTRO)
-    st.markdown(f"נתוני הכסף: 1999–2023, בלי קורונה, בדולרים של {CPI_BASE_YEAR}. המספרים בטקסט לא משתנים עם המסננים.")
+    st.markdown(f"נתוני הכסף: 1999–2023, בלי קורונה, מותאמים לאינפלציה (מחירי {CPI_BASE_YEAR}).")
     if not (ss.federal > 0).any():
         st.info("אין נתוני מימון להצגה. " + _no_money_reason(f))
         return

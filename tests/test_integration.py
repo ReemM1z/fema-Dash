@@ -41,14 +41,14 @@ def all_charts(at, open_page, step):
 
 def test_user_session(open_page):
     at = run(AppTest.from_file(str(C.ROOT / "app.py"), default_timeout=180), "defaults")
-    assert len(all_charts(at, open_page, "defaults")) == 8 and len(at.metric) == 4
+    assert len(all_charts(at, open_page, "defaults")) == 8 and not at.metric
 
     at.toggle(key="include_covid").set_value(True)
     run(at, "covid")
-    assert "כולל קורונה" in texts(at)
+    assert at.toggle(key="include_covid").value is True     # the selection caption is on the opening page only
     for years in [(C.FIRST_YEAR, C.LAST_YEAR), (2024, 2026)]:
         at.slider(key="year_range").set_value(years)
-        assert len(all_charts(at, open_page, years)) == 8 and sum(m.label.endswith("*") for m in at.metric) == 3
+        assert len(all_charts(at, open_page, years)) == 8 and not at.metric
     at.button_group(key="decl_types").set_value(["EM"])
     run(at, "EM only")
     at.button_group(key="groups").set_value(["Flood"])
