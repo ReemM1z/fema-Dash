@@ -208,6 +208,7 @@ PAGE_TITLES = {
     "damage_types": "אילו סוגי אסון אחראים לקפיצות בנזק המוערך?",
     "seasonality": "מתי בשנה פוגע כל סוג אסון, ומתי נגרם הנזק המוערך?",
     "geography": "לאן הולך הכסף הפדרלי?",
+    "central": "למה יש יותר הכרזות: יותר נזק או שינוי במדיניות?",
 }
 
 
@@ -294,7 +295,7 @@ RTL_CSS = f"""<style>
 /* the page menu: a row of rounded pills at the top of every page, the open page in white */
 [data-testid="stButtonGroup"] {{direction: rtl;}}
 /* the five pages in one low row; only a phone-wide window wraps them */
-.st-key-{NAV_KEY} [data-testid="stButtonGroup"] > div {{display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .35rem;}}
+.st-key-{NAV_KEY} [data-testid="stButtonGroup"] > div {{display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .35rem;}}
 @media (max-width: 700px) {{.st-key-{NAV_KEY} [data-testid="stButtonGroup"] > div {{grid-template-columns: repeat(2, minmax(0, 1fr));}}}}
 .st-key-{NAV_KEY} button {{border-radius: 999px !important; padding: .1rem .4rem; min-height: 1.7rem;}}
 .st-key-{NAV_KEY} button p {{font-size: .85rem; white-space: nowrap;}}
