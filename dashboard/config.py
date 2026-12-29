@@ -299,6 +299,18 @@ RTL_CSS = f"""<style>
 [data-testid="stSidebarUserContent"] [data-testid="stButtonGroup"] > div {{gap: .3rem;}}
 [data-testid="stSidebarUserContent"] [data-testid="stButtonGroup"] button {{min-height: 0; padding: .1rem .6rem;}}
 [data-testid="stSidebarUserContent"] [data-testid="stButtonGroup"] button p {{font-size: .85rem;}}
+/* in the wide panel the pills scale with it, so the first six disaster types fill one row and "אחר" goes under them */
+@media (min-width: {WIDE_PX}px) {{
+  [data-testid="stSidebarUserContent"] {{container-type: inline-size;}}
+  [data-testid="stSidebarUserContent"] [data-testid="stButtonGroup"] [role="toolbar"] {{width: 100%; max-width: none; gap: .6cqi;}}
+  [data-testid="stSidebarUserContent"] [data-testid="stButtonGroup"] [role="toolbar"] button {{padding: .7cqi 1.6cqi;}}
+  [data-testid="stSidebarUserContent"] [data-testid="stButtonGroup"] [role="toolbar"] button :is(p, div) {{font-size: min(2.5cqi, .9rem);}}
+  [data-testid="stSidebarUserContent"] :is(.st-key-groups, .st-key-groups [data-testid="stButtonGroup"]) {{width: 100% !important;}}
+  [data-testid="stSidebarUserContent"] .st-key-groups [data-testid="stButtonGroup"] [role="toolbar"] {{display: grid; grid-template-columns: repeat(6, auto);}}
+  [data-testid="stSidebarUserContent"] .st-key-groups [data-testid="stButtonGroup"] [role="toolbar"] button {{padding: .7cqi .8cqi; min-width: 0; max-width: none;}}
+  .st-key-groups [role="toolbar"] button:not(:last-child) {{width: 100%;}}
+  .st-key-groups [role="toolbar"] button:last-child {{justify-self: start;}}
+}}
 [data-testid="stSidebarUserContent"] [data-testid="stBaseButton-pillsActive"] {{background-color: {GRID}; border-color: {INK_2}; color: {INK};}}
 [data-testid="stSidebarUserContent"] [data-testid="stBaseButton-pills"] {{color: #8c8c8c; border-style: dashed;}}
 [data-testid="stSidebarUserContent"] [data-testid="stButton"] button {{min-height: 0; padding: .2rem .5rem;}}
